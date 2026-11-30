@@ -68,5 +68,12 @@
     "nombre": "Paella de marisco",
     "grupo": "pescado",
     "metricool": 445285146
+  },
+  {
+    "fecha": "2026-11-30",
+    "receta": 182,
+    "nombre": "Lacón con grelos",
+    "grupo": "carne",
+    "metricool": 447423734
   }
 ]
