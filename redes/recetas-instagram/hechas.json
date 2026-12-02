@@ -75,5 +75,12 @@
     "nombre": "Lacón con grelos",
     "grupo": "carne",
     "metricool": 447423734
+  },
+  {
+    "fecha": "2026-12-02",
+    "receta": 478,
+    "nombre": "Falafel en airfryer con salsa de yogur",
+    "grupo": "legumbres",
+    "metricool": 450698518
   }
 ]
