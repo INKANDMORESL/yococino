@@ -82,5 +82,12 @@
     "nombre": "Falafel en airfryer con salsa de yogur",
     "grupo": "legumbres",
     "metricool": 450698518
+  },
+  {
+    "fecha": "2026-12-04",
+    "receta": 165,
+    "nombre": "Merluza en salsa verde",
+    "grupo": "pescado",
+    "metricool": 453829157
   }
 ]
