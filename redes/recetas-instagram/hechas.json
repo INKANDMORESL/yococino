@@ -89,5 +89,12 @@
     "nombre": "Merluza en salsa verde",
     "grupo": "pescado",
     "metricool": 453829157
+  },
+  {
+    "fecha": "2026-12-06",
+    "receta": 156,
+    "nombre": "Escudella",
+    "grupo": "carne",
+    "metricool": 456215444
   }
 ]
