@@ -5,6 +5,10 @@ name: Diagnóstico
 on:
   workflow_dispatch:
     inputs:
+      email:
+        description: 'Email de un cliente para ver su plan (opcional)'
+        required: false
+        default: ''
       enlace:
         description: 'Enlace de una publicación para ver qué se lee de ella (opcional)'
         required: false
@@ -79,6 +83,17 @@ jobs:
           echo "::notice title=Uso::$(head -c 3000 ur.txt)"
           curl -sS "https://api.supabase.com/v1/projects/$REF" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -c '{status, region, organization_id}' > p.txt
           echo "::notice title=Proyecto::$(cat p.txt)"
+
+      - name: Plan de un cliente
+        if: ${{ inputs.email != '' }}
+        continue-on-error: true
+        env:
+          EMAIL: ${{ inputs.email }}
+        run: |
+          Q="select json_agg(x) from (select (select json_build_object('inicio', p.inicio) from public.pruebas p where p.user_id = u.id) as prueba, (select json_build_object('producto', s.producto, 'activa_hasta', s.activa_hasta, 'entorno', s.entorno, 'cancelada', s.cancelada) from public.suscripciones s where s.user_id = u.id) as suscripcion, (select max(fecha) from public.comidas c where c.user_id = u.id) as menu_hasta from auth.users u where lower(u.email) = lower('$(echo "$EMAIL" | tr -cd 'A-Za-z0-9@._+-')')) x"
+          jq -n --arg q "$Q" '{query: $q, read_only: true}' > c.json
+          curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data @c.json > cr.txt
+          echo "::notice title=Cliente::$(head -c 1500 cr.txt | tr '\n' ' ')"
 
       - name: Cuentas de administrador
         continue-on-error: true
