@@ -33,7 +33,7 @@ import { frutasDelMes, mesDe } from '../_shared/temporada.ts';
 import { estacionDe, pegaConEstacion, reglaEstacion, temperaturaPlato } from '../_shared/estacion.ts';
 import { normalizar } from '../_shared/texto.ts';
 import { seHaceEnAirfryer } from '../_shared/aparatos.ts';
-import { encajaPreferencia, NOMBRE_TOMA, type Preferencias } from '../_shared/preferencias.ts';
+import { cercaDe, DIAS_ENTRE_MENOS, encajaPreferencia, NOMBRE_TOMA, type Preferencias } from '../_shared/preferencias.ts';
 
 // Planificar es sencillo y se hace a diario: modelo barato (ver costes.ts). Las recetas nuevas usan MODELO_RECETA.
 const MODELO_MENU = Deno.env.get('MODELO_MENU') || 'claude-haiku-5-5';
@@ -148,12 +148,17 @@ async function preparar(req: Request): Promise<Response> {
   const fin = sumarDias(hoy, VENTANA_MAX - 1);
   const { data: existentes, error: errorExist } = await admin
     .from('comidas')
-    .select('fecha, orden, receta_id, receta:recetas(nombre)')
+    .select('fecha, orden, receta_id, receta:recetas(nombre, ingredientes(nombre))')
     .eq('user_id', user.id)
-    .gte('fecha', sumarDias(hoy, -10))
+    .gte('fecha', sumarDias(hoy, -(DIAS_ENTRE_MENOS - 1)))
     .lte('fecha', fin);
   if (errorExist) throw errorExist;
-  const filasExistentes = (existentes ?? []) as unknown as { fecha: string; orden: number; receta_id: number | null; receta: { nombre: string } | null }[];
+  const filasExistentes = (existentes ?? []) as unknown as {
+    fecha: string;
+    orden: number;
+    receta_id: number | null;
+    receta: { nombre: string; ingredientes: { nombre: string }[] | null } | null;
+  }[];
   // Comidas que ya tiene cada día. Un día con huecos (por ejemplo, porque se quitó un plato con un alimento
   // que no le gusta) solo se completa: lo demás no se toca, por si ya se ha hecho la compra.
   const ordenesDe = new Map<string, Set<number>>();
@@ -209,7 +214,17 @@ async function preparar(req: Request): Promise<Response> {
   const prefGeneral = prefs?.mas?.todas ?? [];
   const encajaTipo = (r: RecetaGuardada) => encajaPreferencia(r, prefTipo(r.tipo_comida));
   const encajaGeneral = (r: RecetaGuardada) => encajaPreferencia(r, prefGeneral);
+  // «Menos legumbres»: como mucho un plato con eso cada DIAS_ENTRE_MENOS días (contando lo ya puesto antes y después).
+  const menos = prefs?.menos ?? [];
+  const fechasMenos = new Map<string, Set<string>>(menos.map((m) => [m, new Set<string>()]));
+  for (const e of filasExistentes) {
+    if (!e.receta) continue;
+    for (const m of menos) if (encajaPreferencia(e.receta, [m])) fechasMenos.get(m)!.add(e.fecha);
+  }
+  const cabeEnMenos = (r: RecetaGuardada, fecha: string) => menos.every((m) => !encajaPreferencia(r, [m]) || !cercaDe(fecha, fechasMenos.get(m)!));
+  const apuntarMenos = (r: RecetaGuardada, fecha: string) => menos.forEach((m) => encajaPreferencia(r, [m]) && fechasMenos.get(m)!.add(fecha));
   const lineasPrefs = [
+    ...(menos.length ? [`pocas veces, como mucho un plato cada 2 semanas en total, con: ${menos.join(', ')} (marcados «poco»; si ya hay uno en las 2 semanas de alrededor, no pongas ninguno)`] : []),
     ...tipos.filter((t) => prefTipo(t).length).map((t) => `${NOMBRE_TOMA[t]}: casi siempre con ${prefTipo(t).join(', ')} (marcados «le gusta»)`),
     ...(prefGeneral.length ? [`en general, más platos con ${prefGeneral.join(', ')}, sin dejar de variar`] : []),
   ];
@@ -257,7 +272,7 @@ ${
     ? catalogoIA
         .map(
           (r) =>
-            `${r.id} · ${r.tipo_comida} · ${r.nombre}${encajaTipo(r) || encajaGeneral(r) ? ' · le gusta' : ''}${conAirfryer && seHaceEnAirfryer(r.aparatos, r.nota_airfryer) ? ' · airfryer' : ''}${marcaEpoca(r)}`,
+            `${r.id} · ${r.tipo_comida} · ${r.nombre}${menos.some((m) => encajaPreferencia(r, [m])) ? ' · poco' : encajaTipo(r) || encajaGeneral(r) ? ' · le gusta' : ''}${conAirfryer && seHaceEnAirfryer(r.aparatos, r.nota_airfryer) ? ' · airfryer' : ''}${marcaEpoca(r)}`,
         )
         .join('\n')
     : '(vacío: propón platos nuevos)';
@@ -280,8 +295,10 @@ ${yaPuestos.length ? yaPuestos.join(', ') : '(ninguno todavía)'}
 Catálogo reutilizable (id · tipo · nombre):
 ${lineasCatalogo}`;
 
-  const elegirDelCatalogo = (tipo: TipoComida): RecetaGuardada | null => {
-    const delTipo = catalogo.filter((r) => r.tipo_comida === tipo);
+  const elegirDelCatalogo = (tipo: TipoComida, fecha: string): RecetaGuardada | null => {
+    const todasDelTipo = catalogo.filter((r) => r.tipo_comida === tipo);
+    const caben = todasDelTipo.filter((r) => cabeEnMenos(r, fecha));
+    const delTipo = caben.length ? caben : todasDelTipo;
     const libres = delTipo.filter((r) => !usadas.has(r.id));
     // Sin IA: si tiene gustos para esta toma, primero las recetas que encajan.
     const libresQueGustan = libres.filter(encajaTipo);
@@ -364,10 +381,12 @@ ${lineasCatalogo}`;
     for (const [orden, { tipo, parte }] of comidas.entries()) {
       if (!huecos.includes(orden)) continue;
       const eleccion = porTipo.get(tipo);
-      const receta =
-        (eleccion?.recetaId ? porId.get(eleccion.recetaId) : eleccion?.clave ? resueltas.get(eleccion.clave) : null) ?? elegirDelCatalogo(tipo);
+      let receta = eleccion?.recetaId ? porId.get(eleccion.recetaId) : eleccion?.clave ? resueltas.get(eleccion.clave) : null;
+      // Lo que pidió «pocas veces» y ya salió hace poco se cambia por otra receta del catálogo.
+      if (!receta || !cabeEnMenos(receta, fecha)) receta = elegirDelCatalogo(tipo, fecha);
       if (!receta) break;
       usadas.add(receta.id);
+      apuntarMenos(receta, fecha);
       const kcalReceta = receta.kcal ?? KCAL_RACION_ESTANDAR[tipo];
       const factor = factorRacion(energia.kcal * parte, kcalReceta);
       filasDia.push({ user_id: user.id, fecha, orden, tipo_comida: tipo, receta_id: receta.id, factor, kcal: Math.round(kcalReceta * factor) });

@@ -14,7 +14,22 @@ export type TipoPref = (typeof TIPOS_PREF)[number];
 export interface Preferencias {
   mas: Partial<Record<TipoPref, string[]>>; // alimentos que le gustan, por toma («todas» = en general)
   evitar: string[]; // alimentos que no quiere
+  menos?: string[]; // alimentos que quiere pocas veces (no quitarlos del todo): como mucho 1 cada DIAS_ENTRE_MENOS días
 }
+
+// «Menos legumbres»: como mucho un plato con eso cada 2 semanas.
+export const DIAS_ENTRE_MENOS = 14;
+
+const diaNum = (f: string) => Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10)) / 86_400_000;
+// ¿Hay alguna de esas fechas a menos de DIAS_ENTRE_MENOS días (antes o después) de «fecha»?
+export const cercaDe = (fecha: string, fechas: Iterable<string>, dias = DIAS_ENTRE_MENOS): boolean => {
+  const d = diaNum(fecha);
+  for (const f of fechas) if (Math.abs(diaNum(f) - d) < dias) return true;
+  return false;
+};
+
+// Lo que no es un alimento cuando se pide «menos …» (cantidades, calorías…): no se aplica.
+const NO_ES_ALIMENTO = ['cantidad', 'cantidades', 'calorias', 'comida', 'comidas', 'racion', 'raciones', 'platos', 'recetas', 'peso', 'kilos', 'veces'];
 
 export const NOMBRE_TOMA: Record<TipoPref, string> = {
   desayuno: 'desayunos',
@@ -64,7 +79,7 @@ export const esNoSaludable = (alimento: string) => NO_SALUDABLE.some((n) => norm
 
 // Interpreta el texto con reglas sencillas. «entendido» es false si no se ha sacado nada (entonces se usa la IA).
 export function interpretarPreferencias(texto: string): { prefs: Preferencias; ignorado: string[]; entendido: boolean } {
-  const prefs: Preferencias = { mas: {}, evitar: [] };
+  const prefs: Preferencias = { mas: {}, evitar: [], menos: [] };
   const ignorado: string[] = [];
   const anadirMas = (tipo: TipoPref, items: string[]) => {
     for (const it of items) {
@@ -74,6 +89,12 @@ export function interpretarPreferencias(texto: string): { prefs: Preferencias; i
       }
       const l = (prefs.mas[tipo] ??= []);
       if (!l.includes(it)) l.push(it);
+    }
+  };
+  const anadirMenos = (items: string[]) => {
+    for (const it of items) {
+      if (NO_ES_ALIMENTO.includes(it)) ignorado.push(`menos ${it}`);
+      else if (!prefs.menos!.includes(it)) prefs.menos!.push(it);
     }
   };
   const anadirEvitar = (items: string[]) => items.forEach((it) => !prefs.evitar.includes(it) && prefs.evitar.push(it));
@@ -87,6 +108,18 @@ export function interpretarPreferencias(texto: string): { prefs: Preferencias; i
     const f = f0.trim();
     if (!f) continue;
     let m: RegExpMatchArray | null;
+    // Menos / no tanto / pocas veces / de vez en cuando: se deja, pero pocas veces.
+    if (
+      (m =
+        f.match(/(?<!\b(?:al|lo) )\b(?:menos|no tant[oa]s?|pocas? veces|pocos?|pocas?)\s+(?:recetas|platos|comidas|cosas|veces)?\s*(?:con|de)?\s*(.+)/) ??
+        f.match(/(.+?)\s+(?:de vez en cuando|solo de vez en cuando|pocas veces|alguna vez|cada dos semanas|cada 2 semanas|no tan a menudo|menos a menudo)\b/))
+    ) {
+      const items = trocear(m[1].replace(/\b(?:de vez en cuando|pocas veces|cada (?:dos|2) semanas|o asi|al mes|a la semana)\b/g, '').replace(/^(?:(?:me gusta[n]?|me encanta[n]?|quiero|me gustaria|pon(?:me)?|como|tomo|que (?:me )?(?:aparezcan|salgan|pongas))\s+)+/, ''));
+      if (items.length) {
+        anadirMenos(items);
+        continue;
+      }
+    }
     // No me gusta / odio / no quiero / no como / sin ...
     if ((m = f.match(/(?:no me gusta[n]?|odio|no soporto|no quiero|no como|no tomo|evita[r]?|quita[r]?|sin|^no(?=\s+(?:el|la|los|las)\s))\s+(?:nada de\s+|ni\s+)?(.+)/))) {
       anadirEvitar(trocear(m[1].replace(/\bni\b/g, ',')));
@@ -118,7 +151,8 @@ export function interpretarPreferencias(texto: string): { prefs: Preferencias; i
       anadirMas('todas', trocear(m[1]));
     }
   }
-  const entendido = prefs.evitar.length > 0 || Object.values(prefs.mas).some((l) => (l ?? []).length > 0) || ignorado.length > 0;
+  if (!prefs.menos!.length) delete prefs.menos;
+  const entendido = prefs.evitar.length > 0 || (prefs.menos?.length ?? 0) > 0 || Object.values(prefs.mas).some((l) => (l ?? []).length > 0) || ignorado.length > 0;
   return { prefs, ignorado, entendido };
 }
 
@@ -150,6 +184,7 @@ export function resumenPreferencias(p: Preferencias): string[] {
     const l = p.mas[t] ?? [];
     if (l.length) lineas.push(t === 'todas' ? `Más platos con ${l.join(', ')}` : `En ${NOMBRE_TOMA[t]}: ${l.join(', ')}`);
   }
+  if (p.menos?.length) lineas.push(`Pocas veces (una cada 2 semanas): ${p.menos.join(', ')}`);
   if (p.evitar.length) lineas.push(`Sin ${p.evitar.join(', ')}`);
   return lineas;
 }

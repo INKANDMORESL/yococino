@@ -4,9 +4,11 @@
 // Después quita del menú (desde hoy y sin tocar lo hecho) solo los platos afectados; preparar-menu rellena
 // esos huecos sobre todo con recetas que ya existen.
 import { ErrorIA, pedirJSON } from '../_shared/claude.ts';
-import { crearClientes, fallo, hoyEspana, responder, servir } from '../_shared/http.ts';
+import { crearClientes, fallo, hoyEspana, responder, servir, sumarDias } from '../_shared/http.ts';
 import { perfilSeguro, permitirExtra } from '../_shared/perfil.ts';
 import {
+  cercaDe,
+  DIAS_ENTRE_MENOS,
   encajaPreferencia,
   esNoSaludable,
   interpretarPreferencias,
@@ -28,7 +30,7 @@ const lista = { type: 'array', items: { type: 'string' } };
 const ESQUEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['salud', 'desayuno', 'media_manana', 'almuerzo', 'merienda', 'cena', 'todas', 'evitar', 'ignorado'],
+  required: ['salud', 'desayuno', 'media_manana', 'almuerzo', 'merienda', 'cena', 'todas', 'evitar', 'menos', 'ignorado'],
   properties: {
     salud: { type: 'boolean', description: 'true si habla de una enfermedad, embarazo, medicación o un trastorno alimentario.' },
     desayuno: lista,
@@ -37,7 +39,8 @@ const ESQUEMA = {
     merienda: lista,
     cena: lista,
     todas: { ...lista, description: 'Alimentos que quiere más en general.' },
-    evitar: { ...lista, description: 'Alimentos que no quiere.' },
+    evitar: { ...lista, description: 'Alimentos que no quiere nunca.' },
+    menos: { ...lista, description: 'Alimentos que quiere menos a menudo, pero no quitarlos del todo («menos legumbres», «pescado de vez en cuando»).' },
     ignorado: { ...lista, description: 'Lo que pide y no se puede hacer (contar calorías, saltarse comidas, alcohol, ultraprocesados…), en frases muy cortas.' },
   },
 };
@@ -71,9 +74,9 @@ async function preferencias(req: Request): Promise<Response> {
       const r = await pedirJSON<Record<string, unknown>>({
         modelo: MODELO_RECETA_SENCILLA,
         sistema: `Interpretas lo que una persona adulta escribe sobre cómo le gusta comer, para una app de menús caseros y saludables de cocina mediterránea española.
-Devuelve alimentos o platos concretos, cortos (1 a 3 palabras, en minúscula, sin artículos), por toma: desayuno, media_manana, almuerzo (comida del mediodía), merienda, cena, o "todas" si es en general. En "evitar", lo que no quiere.
+Devuelve alimentos o platos concretos, cortos (1 a 3 palabras, en minúscula, sin artículos), por toma: desayuno, media_manana, almuerzo (comida del mediodía), merienda, cena, o "todas" si es en general. En "evitar", lo que no quiere nunca; en "menos", lo que quiere menos a menudo sin quitarlo del todo («menos legumbres», «no tanto pescado», «de vez en cuando»).
 No inventes nada que no diga. No aceptes como preferencia nada poco saludable (alcohol, refrescos, bollería, comida rápida, ultraprocesados, suplementos) ni cambios de cantidades, calorías o número de comidas: ponlo en "ignorado".
-Si habla de una enfermedad, embarazo, medicación o un trastorno de la conducta alimentaria, marca salud = true.`,
+Si habla de una enfermedad, embarazo, medicación o un trastorno de la conducta alimentaria, marca salud = true. Pedir más o menos de un alimento por gusto (menos legumbres, más pescado) NO es salud.`,
         mensaje: escrito,
         esquema: ESQUEMA,
         maxTokens: 1500,
@@ -81,6 +84,8 @@ Si habla de una enfermedad, embarazo, medicación o un trastorno de la conducta 
       salud = r.salud === true;
       const limpia = (v: unknown) => (Array.isArray(v) ? v.map((x) => texto(x, 30).toLowerCase()).filter((x) => x.length >= 3).slice(0, 8) : []);
       prefs = { mas: {}, evitar: limpia(r.evitar) };
+      const menos = limpia(r.menos);
+      if (menos.length) prefs.menos = menos;
       for (const t of TIPOS_PREF) {
         const l = limpia(r[t]).filter((x) => !esNoSaludable(x));
         if (l.length) prefs.mas[t] = l;
@@ -113,15 +118,16 @@ Si habla de una enfermedad, embarazo, medicación o un trastorno de la conducta 
     .update({ preferencias_texto: escrito, preferencias: prefs, no_me_gusta: [...noGusta, ...nuevosNoGusta] })
     .eq('id', user.id);
 
-  // Platos afectados de hoy en adelante (sin tocar los hechos).
+  // Platos afectados de hoy en adelante (sin tocar los hechos). Se leen también las 2 últimas semanas por «menos».
   const { data } = await admin
     .from('comidas')
-    .select('id, tipo_comida, receta:recetas(nombre, ingredientes(nombre))')
+    .select('id, fecha, hecha, tipo_comida, receta:recetas(nombre, ingredientes(nombre))')
     .eq('user_id', user.id)
-    .eq('hecha', false)
-    .gte('fecha', hoy);
-  type Fila = { id: number; tipo_comida: string; receta: { nombre: string; ingredientes: { nombre: string }[] } | null };
-  const filas = (data ?? []) as unknown as Fila[];
+    .gte('fecha', sumarDias(hoy, -(DIAS_ENTRE_MENOS - 1)))
+    .order('fecha');
+  type Fila = { id: number; fecha: string; hecha: boolean; tipo_comida: string; receta: { nombre: string; ingredientes: { nombre: string }[] } | null };
+  const todas = (data ?? []) as unknown as Fila[];
+  const filas = todas.filter((c) => !c.hecha && c.fecha >= hoy);
   const quitar = new Set<number>();
   // 1. Lo que lleva algo que no quiere.
   for (const c of filas) {
@@ -146,6 +152,15 @@ Si habla de una enfermedad, embarazo, medicación o un trastorno de la conducta 
       if (c.tipo_comida === t && c.receta && !encajaPreferencia(c.receta, prefs.mas[t] ?? [])) quitar.add(c.id);
     }
     cambiadas.push(NOMBRE_TOMA[t as TipoPref]);
+  }
+  // 3. «Menos legumbres»: se deja como mucho uno cada 2 semanas (los hechos y los pasados cuentan, pero no se tocan).
+  for (const m of prefs.menos ?? []) {
+    const fechas: string[] = [];
+    for (const c of todas) {
+      if (!c.receta || !encajaPreferencia(c.receta, [m])) continue;
+      if (c.hecha || c.fecha < hoy || !cercaDe(c.fecha, fechas)) fechas.push(c.fecha);
+      else quitar.add(c.id);
+    }
   }
   if (quitar.size) await admin.from('comidas').delete().in('id', [...quitar]).eq('user_id', user.id);
   return responder({ ok: true, entendido: entendidoTexto, ignorado, quitadas: quitar.size, cambiadas });

@@ -5,7 +5,7 @@ import { frutasDelMes, frutasFueraDeTemporada } from './temporada.ts';
 import { contieneAlimento, contienePalabra, limpiarNombre } from './texto.ts';
 import { categoriasDe } from './categorias.ts';
 import { aparatosEnTexto, aparatosQueFaltan } from './aparatos.ts';
-import { encajaPreferencia, interpretarPreferencias } from './preferencias.ts';
+import { cercaDe, encajaPreferencia, interpretarPreferencias } from './preferencias.ts';
 import { especialesDe, pascua } from './especiales.ts';
 import { equivalentesDe } from './equivalentes.ts';
 import { estacionDe, pegaConEstacion, temperaturaPlato } from './estacion.ts';
@@ -34,6 +34,10 @@ export const CASOS: Caso[] = [
     embedDe('https://www.tiktok.com/@cocina/video/7300000000000000000') === 'https://www.tiktok.com/embed/v2/7300000000000000000' &&
     embedDe('https://www.instagram.com/reel/Cabc123/') === 'https://www.instagram.com/reel/Cabc123/embed' &&
     embedDe('https://blog.com/receta') === null],
+  ['gustos: «menos legumbres» no las quita, las deja pocas veces', () => { const p = interpretarPreferencias('Quiero que me aparezcan menos recetas con legumbres').prefs; return p.menos?.[0] === 'legumbres' && !p.evitar.length; }],
+  ['gustos: «de vez en cuando» y «no tantas» son pocas veces', () => interpretarPreferencias('lentejas de vez en cuando').prefs.menos?.[0] === 'lentejas' && interpretarPreferencias('no tantas alubias').prefs.menos?.[0] === 'alubias'],
+  ['gustos: «menos cantidad» o «al menos» no son un alimento', () => !interpretarPreferencias('comer menos cantidad').prefs.menos && !interpretarPreferencias('al menos fruta en el desayuno').prefs.menos],
+  ['gustos: pocas veces = una cada 2 semanas', () => cercaDe('2026-12-20', ['2026-12-07']) && !cercaDe('2026-12-21', ['2026-12-07'])],
   ['IA: aprovecha un JSON con espacios de más al final', () => JSON.stringify(repararJSON('{"dias":[{"fecha":"x","comidas":[]}]}\n\n  \n')) === '{"dias":[{"fecha":"x","comidas":[]}]}'],
   ['IA: de un menú cortado se queda con lo completo', () => {
     const r = repararJSON('{"dias":[{"fecha":"a","comidas":[{"tipo_comida":"cena","receta_id":3}]},{"fecha":"b","comidas":[{"tipo_comida":"ce') as { dias: { comidas: unknown[] }[] } | null;
