@@ -96,5 +96,12 @@
     "nombre": "Escudella",
     "grupo": "carne",
     "metricool": 456215444
+  },
+  {
+    "fecha": "2026-12-08",
+    "receta": 667,
+    "nombre": "Berenjenas al horno con garbanzos",
+    "grupo": "legumbres",
+    "metricool": 459056781
   }
 ]
