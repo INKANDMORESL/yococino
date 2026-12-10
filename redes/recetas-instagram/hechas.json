@@ -103,5 +103,12 @@
     "nombre": "Berenjenas al horno con garbanzos",
     "grupo": "legumbres",
     "metricool": 459056781
+  },
+  {
+    "fecha": "2026-12-10",
+    "receta": 468,
+    "nombre": "Flamenquines de pavo en airfryer",
+    "grupo": "carne",
+    "metricool": 462120158
   }
 ]
