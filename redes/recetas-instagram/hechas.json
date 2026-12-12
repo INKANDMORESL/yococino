@@ -110,5 +110,12 @@
     "nombre": "Flamenquines de pavo en airfryer",
     "grupo": "carne",
     "metricool": 462120158
+  },
+  {
+    "fecha": "2026-12-12",
+    "receta": 167,
+    "nombre": "Calamares en su tinta",
+    "grupo": "pescado",
+    "metricool": 465009355
   }
 ]
