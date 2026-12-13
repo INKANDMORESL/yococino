@@ -13,7 +13,8 @@ import { ErrorMenu, MOTIVOS_DENUNCIA, avisosDeMiReceta, cambiarPlato, cargarComi
 import { faltaFoto, pedirFoto } from '../../src/features/menu/fotos';
 import { AsignarDia } from '../../src/features/menu/AsignarDia';
 import { CambiarIngrediente } from '../../src/features/menu/CambiarIngrediente';
-import { compartirReceta } from '../../src/features/menu/compartir';
+import { compartirConFoto, compartirReceta } from '../../src/features/menu/compartir';
+import { TarjetaCompartir } from '../../src/features/menu/TarjetaCompartir';
 import Svg, { Path } from 'react-native-svg';
 import { Peques } from '../../src/features/menu/Peques';
 import { anadirNoMeGusta, cambiarFavorita, esFavorita, pequesEnCasa } from '../../src/features/perfil/api';
@@ -114,6 +115,9 @@ function FichaReceta() {
   const [denuncia, setDenuncia] = useState<'cerrada' | 'abierta' | 'enviando' | 'enviada'>('cerrada');
   // Olla exprés: se ven los pasos adaptados (solo en las recetas que tienen sentido).
   const [enOlla, setEnOlla] = useState(false);
+  // Compartir con foto: la tarjeta se pinta fuera de la pantalla y, cuando carga la foto, se captura y se comparte.
+  const [compartiendo, setCompartiendo] = useState(false);
+  const tarjeta = useRef<View>(null);
   // Cocina una vez, come dos: si esta comida hace de más para otro día o usa lo que se guardó.
   const [aprovechados, setAprovechados] = useState<Aprovechado[]>([]);
   const avisados = useRef<Set<number>>(new Set([...temporizadores].filter(([, t]) => t.terminado).map(([paso]) => paso)));
@@ -750,12 +754,16 @@ function FichaReceta() {
         ) : null}
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Pressable
-            onPress={() =>
-              receta &&
+            onPress={() => {
+              if (!receta) return;
+              if (foto && Platform.OS !== 'web') {
+                setCompartiendo(true);
+                return;
+              }
               compartirReceta(vista)
                 .then((r) => r === 'copiada' && setAvisoCompartir('Receta copiada. Pégala donde quieras para enviarla.'))
-                .catch(() => {})
-            }
+                .catch(() => {});
+            }}
             accessibilityRole="button"
             accessibilityLabel="Compartir la receta"
             style={s.volver}
@@ -783,6 +791,23 @@ function FichaReceta() {
         </View>
       ) : null}
       </View>
+      {compartiendo && foto ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: -2000, top: 0 }}>
+          <TarjetaCompartir
+            ref={tarjeta}
+            receta={vista}
+            foto={foto}
+            listo={() =>
+              // Un momento para que se pinte la foto antes de capturarla.
+              setTimeout(() => {
+                compartirConFoto(tarjeta, vista)
+                  .catch(() => compartirReceta(vista).catch(() => {}))
+                  .finally(() => setCompartiendo(false));
+              }, 150)
+            }
+          />
+        </View>
+      ) : null}
       <BarraPestanasSuelta />
     </View>
   );

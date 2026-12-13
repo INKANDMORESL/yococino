@@ -21,6 +21,7 @@ import { fueraDelPlan, usePlan } from '../../src/features/plan/plan';
 import { colors, radius, shadow, space, type } from '../../src/theme';
 import { useSubirAlTocarPestana } from '../../src/lib/subirArriba';
 import { EspecialInicio } from '../../src/features/especiales/EspecialInicio';
+import { AprovecharSemana } from '../../src/features/menu/AprovecharSemana';
 
 const DIAS = 30;
 const fechaCorta = (iso: string) => {
@@ -310,6 +311,7 @@ export default function Inicio() {
           {preparando ? <PreparandoMenu listos={Math.min(listos.size, diasPlan.length)} total={diasPlan.length} /> : null}
           {error ? <Aviso tono="rosa" texto={error} /> : null}
           {error && !preparando ? <Boton texto="Reintentar" variante="suave" onPress={completarMes} /> : null}
+          {!preparando ? <AprovecharSemana /> : null}
 
           {proxima ? (
             <Aparecer retraso={60}>

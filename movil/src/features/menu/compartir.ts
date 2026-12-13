@@ -1,5 +1,8 @@
 // Compartir una receta (WhatsApp, mensajes, email…) con sus ingredientes y pasos, en texto.
-import { Platform, Share } from 'react-native';
+import { Platform, Share, type View } from 'react-native';
+import * as Sharing from 'expo-sharing';
+import { captureRef } from 'react-native-view-shot';
+import type { RefObject } from 'react';
 import { cantidadTexto } from './cantidades';
 import type { Receta } from './tipos';
 
@@ -41,4 +44,18 @@ export async function compartirReceta(r: Receta): Promise<'compartida' | 'copiad
   }
   const res = await Share.share({ message: texto, title: r.nombre });
   return res.action === Share.dismissedAction ? 'cancelada' : 'compartida';
+}
+
+// Con foto: se captura la tarjeta (foto del plato, nombre y yococino.app) y se comparte como imagen.
+// En iPhone va la imagen con un texto corto y el enlace; en Android, la imagen. En la web, el texto.
+export async function compartirConFoto(tarjeta: RefObject<View | null>, r: Receta): Promise<'compartida' | 'copiada' | 'cancelada'> {
+  if (Platform.OS === 'web' || !tarjeta.current) return compartirReceta(r);
+  const uri = await captureRef(tarjeta, { format: 'jpg', quality: 0.9, result: 'tmpfile' });
+  if (Platform.OS === 'ios') {
+    const res = await Share.share({ url: uri, message: `🍽️ ${r.nombre}\nLa receta completa en Yococino 👉 https://yococino.app` });
+    return res.action === Share.dismissedAction ? 'cancelada' : 'compartida';
+  }
+  if (!(await Sharing.isAvailableAsync())) return compartirReceta(r);
+  await Sharing.shareAsync(uri, { mimeType: 'image/jpeg', dialogTitle: r.nombre, UTI: 'public.jpeg' });
+  return 'compartida';
 }
