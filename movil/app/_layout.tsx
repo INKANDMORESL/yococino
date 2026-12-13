@@ -1,4 +1,6 @@
 import { Stack } from 'expo-router';
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { EncuestaProvider } from '../src/features/encuesta/store';
@@ -6,6 +8,7 @@ import { Arranque } from '../src/components/Arranque';
 import { Marco } from '../src/components/Marco';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { useAbrirAviso } from '../src/lib/abrirAviso';
+import { limpiarEnDirecto } from '../src/lib/temporizadorEnDirecto';
 import { colors } from '../src/theme';
 
 // Animación del logo al abrir la app, hasta saber si hay sesión (Inicio se va cargando por detrás).
@@ -16,6 +19,12 @@ function AnimacionArranque() {
 
 export default function Layout() {
   useAbrirAviso();
+  // iPhone: quita de la pantalla de bloqueo los temporizadores que ya han terminado.
+  useEffect(() => {
+    limpiarEnDirecto();
+    const sub = AppState.addEventListener('change', (e) => e === 'active' && limpiarEnDirecto());
+    return () => sub.remove();
+  }, []);
   return (
     <SafeAreaProvider>
       <AuthProvider>

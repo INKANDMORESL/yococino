@@ -30,6 +30,7 @@ import { conCambios } from '../../src/features/menu/cambios';
 import { ingredientesDelPaso } from '../../src/features/menu/pasoIngredientes';
 import { aprovechadosDe, cuandoTexto, multiplicador, type Aprovechado } from '../../src/features/menu/aprovechar';
 import { avisarAlTerminar, quitar as quitarAviso } from '../../src/lib/avisosTemporizador';
+import { terminarEnDirecto } from '../../src/lib/temporizadorEnDirecto';
 import { cocinandoAhora, cocinandoGuardado, guardarCocinando, type Cocinando } from '../../src/features/menu/cocinando';
 
 // Aviso al terminar un temporizador: vibración en el móvil y un pitido en la web.
@@ -175,6 +176,7 @@ function FichaReceta() {
           avisados.current.add(paso);
           // La notificación de «¡Tiempo!» se deja: es la que suena (también con la app abierta).
           avisarFin();
+          terminarEnDirecto(`${id}-${paso}`);
           setAviso(`⏰ ¡Tiempo! Paso ${paso + 1} listo.`);
         }
       }

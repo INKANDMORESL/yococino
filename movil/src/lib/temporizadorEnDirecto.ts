@@ -3,3 +3,4 @@ export function empezarEnDirecto(_clave: string, _receta: string, _paso: number,
   return false;
 }
 export function terminarEnDirecto(_clave: string) {}
+export function limpiarEnDirecto() {}
