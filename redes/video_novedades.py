@@ -238,6 +238,8 @@ def render(nombre, escenas, solo_fotogramas=False):
                 f(dur * frac, dur).convert('RGB').save(f'/tmp/{nombre}-{n}-{int(frac * 100)}.jpg', quality=85)
         return
     mudo = Path(f'/tmp/{nombre}-mudo.mp4')
+    if '--solo-audio' in sys.argv and mudo.exists():
+        return mezclar(nombre, escenas, mudo)
     p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
                           '-c:v', 'libx264', '-crf', '19', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', str(mudo)], stdin=subprocess.PIPE)
     for f, dur in escenas:
@@ -251,14 +253,20 @@ def render(nombre, escenas, solo_fotogramas=False):
     p.stdin.close()
     if p.wait() != 0:
         sys.exit('falló el vídeo')
+    return mezclar(nombre, escenas, mudo)
+
+def mezclar(nombre, escenas, mudo):
     total = sum(d for _, d in escenas)
     voz = CLIPS / f'{nombre}-leda.wav'
+    # La voz de la IA acaba con un ruido fuerte (los últimos ~0,25 s): se corta y se apaga suave.
+    largo = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(voz)], capture_output=True, text=True).stdout)
+    fin = largo - 0.3
     musica = CLIPS / 'nsqc-musica.mp3'
     final = SALIDA / f'novedad-{nombre}.mp4'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(mudo), '-i', str(voz), '-stream_loop', '-1', '-i', str(musica), '-filter_complex',
-                    f"[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,highpass=f=80,acompressor=threshold=-18dB:ratio=3:attack=5:release=80,volume=1.5,apad[vz];"
-                    f"[2:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.13,afade=in:d=0.6,afade=out:st={total - 1.2:.2f}:d=1.2[mu];"
-                    f"[vz][mu]amix=inputs=2:duration=longest:normalize=0,atrim=0:{total:.2f}[a]",
+                    f"[1:a]atrim=0:{fin:.3f},afade=out:st={fin - 0.12:.3f}:d=0.12,volume=0.8,adeclip,adeclick=w=55:o=75:t=2,highpass=f=80,lowpass=f=10000,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120,aresample=48000,pan=stereo|c0=c0|c1=c0,apad[vz];"
+                    f"[2:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.10,afade=in:d=0.6,afade=out:st={total - 1.2:.2f}:d=1.2[mu];"
+                    f"[vz][mu]amix=inputs=2:duration=longest:normalize=0,volume=1.5,alimiter=limit=0.84:attack=3:release=60,atrim=0:{total:.2f}[a]",
                     '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', f'{total:.2f}', str(final)], check=True)
     return final
 
