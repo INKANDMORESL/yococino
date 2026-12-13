@@ -6,13 +6,15 @@ import { crearClientes, fallo, hoyEspana, responder, servir } from '../_shared/h
 import { esApta, type RecetaGuardada } from '../_shared/recetas.ts';
 import { normalizar } from '../_shared/texto.ts';
 import { CATEGORIAS, categoriasDe, SUBCATEGORIAS } from '../_shared/categorias.ts';
+import { COSTE_TIPICO } from '../_shared/precios.ts';
 import { especialesDe, especialPorClave } from '../_shared/especiales.ts';
 import { textoAvisos } from '../_shared/importar_reglas.ts';
 
 const TIPOS = ['desayuno', 'media_manana', 'almuerzo', 'merienda', 'cena'];
 const MAX_RESULTADOS = 60;
 const POR_FILA = 5;
-const COLUMNAS = 'id, nombre, descripcion, tipo_comida, nivel, minutos, kcal, imagen, imagen_mini, alergenos, aparatos, nota_airfryer, solo_especial, dulce, avisos, ingredientes(nombre, nota)';
+const COLUMNAS =
+  'id, nombre, descripcion, tipo_comida, nivel, minutos, kcal, coste_racion, imagen, imagen_mini, alergenos, aparatos, nota_airfryer, solo_especial, dulce, avisos, ingredientes(nombre, nota)';
 
 async function buscar(req: Request): Promise<Response> {
   const { usuario, admin } = crearClientes(req);
@@ -29,6 +31,8 @@ async function buscar(req: Request): Promise<Response> {
     cuantas?: number;
     filas?: boolean;
   };
+  // «Económicas»: las de menos coste por ración (por debajo del 70 % de lo típico para su toma), las más baratas primero.
+  const economicas = cuerpo.categoria === 'economica';
   const categoria = (CATEGORIAS as readonly string[]).includes(cuerpo.categoria ?? '') ? (cuerpo.categoria as string) : null;
   const sub = categoria && SUBCATEGORIAS[categoria]?.[cuerpo.sub ?? ''] ? (cuerpo.sub as string) : null;
   const q = normalizar(String(cuerpo.texto ?? '')).slice(0, 60);
@@ -93,6 +97,7 @@ async function buscar(req: Request): Promise<Response> {
     let consulta = admin.from('recetas').select(COLUMNAS).or('tipo_comida.neq.otro,solo_especial.eq.true').eq('oculta', false);
     if (ids) consulta = consulta.in('id', ids.slice(0, 300));
     if (tipo) consulta = consulta.eq('tipo_comida', tipo);
+    if (economicas) consulta = consulta.not('coste_racion', 'is', null).order('coste_racion', { ascending: true });
     const { data, error } = await consulta
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
@@ -104,6 +109,7 @@ async function buscar(req: Request): Promise<Response> {
     for (let j = 0; j < filas.length; j++) {
       const r = filas[j];
       if (!vale(r, etiqueta)) continue;
+      if (economicas && !(Number(r.coste_racion) <= (COSTE_TIPICO[r.tipo_comida as string] ?? 1.5) * 0.7)) continue;
       if (categoria) {
         const c = categoriasDe(r);
         if (!(c.categorias as string[]).includes(categoria) || (sub && !c.sub.includes(sub))) continue;
@@ -144,7 +150,7 @@ async function etiquetasEspecial(admin: ReturnType<typeof crearClientes>['admin'
 }
 
 function resumen(r: Fila, etiqueta: Map<number, string>) {
-  const { id, nombre, descripcion, tipo_comida, nivel, minutos, kcal, imagen, imagen_mini, avisos, dulce } = r;
+  const { id, nombre, descripcion, tipo_comida, nivel, minutos, kcal, coste_racion, imagen, imagen_mini, avisos, dulce } = r;
   return {
     id,
     nombre,
@@ -153,6 +159,7 @@ function resumen(r: Fila, etiqueta: Map<number, string>) {
     nivel,
     minutos,
     kcal,
+    coste: coste_racion === null || coste_racion === undefined ? null : Number(coste_racion),
     imagen,
     imagen_mini,
     // Dulces: se ven en el recetario con su etiqueta, pero nunca entran en el menú.

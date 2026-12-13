@@ -35,6 +35,7 @@ import { normalizar } from '../_shared/texto.ts';
 import { seHaceEnAirfryer } from '../_shared/aparatos.ts';
 import { compartenPrincipal, principalesDe } from '../_shared/categorias.ts';
 import { COSTE_TIPICO, presupuestoValido } from '../_shared/precios.ts';
+import { basesValidas } from '../_shared/aprovechar.ts';
 import { cercaDe, DIAS_ENTRE_MENOS, encajaPreferencia, NOMBRE_TOMA, type Preferencias } from '../_shared/preferencias.ts';
 
 // Planificar es sencillo y se hace a diario: modelo barato (ver costes.ts). Las recetas nuevas usan MODELO_RECETA.
@@ -257,6 +258,11 @@ async function preparar(req: Request): Promise<Response> {
     const ya = otra ? principalesDia.get(fecha)?.get(otra) : undefined;
     return !ya || !compartenPrincipal(principalesDe(r), ya);
   };
+  // Bases que se pueden hacer de más (sofrito, caldo…): la IA intenta juntar en días seguidos platos que las comparten.
+  const basesTexto = (r: RecetaGuardada) => {
+    const b = basesValidas(r.bases).map((x) => x.base);
+    return principal(r) && b.length ? ` · base: ${[...new Set(b)].join(', ')}` : '';
+  };
   const lineasPrefs = [
     ...(dineroDia
       ? [
@@ -272,6 +278,7 @@ async function preparar(req: Request): Promise<Response> {
 
 Reglas obligatorias:
 - Nunca propongas platos con: ${describirRestricciones(restr)}. Si un plato suele llevarlo, propón la versión apta y dilo en el nombre (por ejemplo, "Pasta sin gluten con tomate").
+- Aprovechar: cuando encaje, pon en días seguidos (o comida y cena del mismo día) platos del catálogo que comparten una base («base: sofrito», «base: caldo»…), sin repetir el mismo plato; así la persona hace de más un día y lo aprovecha al siguiente.
 - Variedad: no repitas un mismo almuerzo o cena en 7 días. La comida y la cena del mismo día nunca llevan el mismo ingrediente principal (si a mediodía hay pollo, la cena no lleva pollo; si hay garbanzos u otra legumbre, la cena no lleva legumbres; igual con ternera, cerdo, pescado, marisco, huevos y pasta o arroz). Desayunos y tomas pequeñas pueden repetirse como mucho 2 veces por semana.
 - Equilibrio semanal: legumbres 2 a 4 veces, pescado al menos 3 (si se puede tomar), carne roja como mucho 2, verdura u hortaliza en almuerzo y cena, fruta a diario, cereales integrales cuando se pueda y pocos ultraprocesados.
 - Recetas de nivel ${nivel}: como máximo ${MINUTOS_NIVEL[nivel]} minutos.
@@ -311,7 +318,7 @@ ${
     ? catalogoIA
         .map(
           (r) =>
-            `${r.id} · ${r.tipo_comida} · ${r.nombre}${menos.some((m) => encajaPreferencia(r, [m])) ? ' · poco' : encajaTipo(r) || encajaGeneral(r) ? ' · le gusta' : ''}${conAirfryer && seHaceEnAirfryer(r.aparatos, r.nota_airfryer) ? ' · airfryer' : ''}${dineroDia && r.coste_racion ? ` · ${Number(r.coste_racion).toFixed(2)} €` : ''}${marcaEpoca(r)}`,
+            `${r.id} · ${r.tipo_comida} · ${r.nombre}${menos.some((m) => encajaPreferencia(r, [m])) ? ' · poco' : encajaTipo(r) || encajaGeneral(r) ? ' · le gusta' : ''}${conAirfryer && seHaceEnAirfryer(r.aparatos, r.nota_airfryer) ? ' · airfryer' : ''}${dineroDia && r.coste_racion ? ` · ${Number(r.coste_racion).toFixed(2)} €` : ''}${basesTexto(r)}${marcaEpoca(r)}`,
         )
         .join('\n')
     : '(vacío: propón platos nuevos)';
