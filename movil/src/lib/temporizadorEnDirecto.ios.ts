@@ -16,6 +16,7 @@ const cargar = () =>
     })
     .catch(() => {}));
 const guardar = () => AsyncStorage.setItem(CLAVE, JSON.stringify(registro)).catch(() => {});
+void cargar();
 
 const instancias = () => {
   try {
@@ -25,7 +26,7 @@ const instancias = () => {
   }
 };
 
-function quitarSi(debeIrse: (dato: Registro[string] | undefined) => boolean) {
+function quitarSi(debeIrse: (id: string, dato: Registro[string] | undefined) => boolean) {
   for (const a of instancias()) {
     let id = '';
     try {
@@ -33,7 +34,7 @@ function quitarSi(debeIrse: (dato: Registro[string] | undefined) => boolean) {
     } catch {
       id = '';
     }
-    if (!debeIrse(registro[id])) continue;
+    if (!debeIrse(id, registro[id])) continue;
     try {
       void a.end('immediate').catch(() => {});
     } catch {
@@ -41,6 +42,7 @@ function quitarSi(debeIrse: (dato: Registro[string] | undefined) => boolean) {
     }
     delete registro[id];
   }
+  void guardar();
 }
 
 // clave = `${idReceta}-${paso}`; al tocar la actividad se abre esa receta.
@@ -60,20 +62,18 @@ export function empezarEnDirecto(clave: string, receta: string, paso: number, se
 }
 
 export function terminarEnDirecto(clave: string) {
-  // Las que no están apuntadas (de antes de esta versión) también se quitan.
-  quitarSi((d) => !d || d.clave === clave);
-  void guardar();
-  void cargar().then(() => {
-    quitarSi((d) => !d || d.clave === clave);
-    void guardar();
-  });
+  // Solo las que existen ahora: la que se arranque justo después no se toca.
+  const ahora = new Set(instancias().map((a) => a.getId()));
+  const debeIrse = (id: string, d: Registro[string] | undefined) => ahora.has(id) && (!d || d.clave === clave);
+  quitarSi(debeIrse);
+  void cargar().then(() => quitarSi(debeIrse));
 }
 
 // Al abrir la app o volver a ella: quita las que ya han terminado o que no se sabe de qué son.
 export function limpiarEnDirecto() {
   void cargar().then(() => {
     const ahora = Date.now();
-    quitarSi((d) => !d || d.fin <= ahora);
+    quitarSi((_id, d) => !d || d.fin <= ahora);
     const vivos = new Set(instancias().map((a) => a.getId()));
     for (const id of Object.keys(registro)) if (!vivos.has(id)) delete registro[id];
     void guardar();
