@@ -22,6 +22,7 @@ import { colors, radius, shadow, space, type } from '../../src/theme';
 import { useSubirAlTocarPestana } from '../../src/lib/subirArriba';
 import { EspecialInicio } from '../../src/features/especiales/EspecialInicio';
 import { AprovecharSemana } from '../../src/features/menu/AprovecharSemana';
+import { ActividadInicio } from '../../src/features/actividad/ActividadInicio';
 import { programarAvisos } from '../../src/lib/avisosCocina';
 
 const DIAS = 30;
@@ -315,6 +316,7 @@ export default function Inicio() {
         </Aparecer>
 
         <View style={s.contenido}>
+          <ActividadInicio />
           <AvisoPlan plan={plan} />
           {preparando ? <PreparandoMenu listos={Math.min(listos.size, diasPlan.length)} total={diasPlan.length} /> : null}
           {error ? <Aviso tono="rosa" texto={error} /> : null}

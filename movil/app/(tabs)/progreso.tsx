@@ -27,6 +27,7 @@ import { Grafica } from '../../src/features/progreso/Grafica';
 import { LoQueComes } from '../../src/features/progreso/LoQueComes';
 import { useAuth } from '../../src/lib/auth';
 import { colors, radius, space, type } from '../../src/theme';
+import { ActividadProgreso } from '../../src/features/actividad/ActividadProgreso';
 import { useSubirAlTocarPestana } from '../../src/lib/subirArriba';
 
 const numero = (t: string) => {
@@ -258,6 +259,7 @@ export default function Progreso() {
 
         {/* Las comidas del menú son de la persona de la cuenta. */}
         {persona === null ? <LoQueComes /> : null}
+        {persona === null ? <ActividadProgreso /> : null}
 
         <Aparecer retraso={120}>
           <Tarjeta style={{ gap: space.md }}>
