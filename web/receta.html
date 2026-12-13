@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Receta · Yococino</title>
+  <meta property="og:title" content="Una receta de Yococino">
+  <meta property="og:description" content="Ábrela en la app de Yococino: ingredientes, pasos y temporizadores.">
+  <meta property="og:image" content="https://yococino.app/icono.png">
+  <link rel="icon" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css?v=6">
+  <style>
+    .compartida { max-width: 520px; margin: 0 auto; padding: 48px 20px 72px; text-align: center; }
+    .compartida .icono { font-size: 64px; line-height: 1; }
+    .compartida .boton-app { display: inline-block; margin-top: 18px; padding: 16px 28px; border-radius: 999px; background: #4D6B3C; color: #fff; font-weight: 700; text-decoration: none; }
+    .compartida .boton-sec { display: inline-block; margin-top: 12px; padding: 14px 24px; border-radius: 999px; border: 2px solid #4D6B3C; color: #4D6B3C; font-weight: 700; text-decoration: none; }
+    .compartida .peq { font-size: 15px; opacity: .8; margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <header><div class="contenedor"><a class="marca" href="index.html"><img src="icono.png" alt=""><span><span class="yo">yo</span><span class="cocino">cocino</span></span></a></div></header>
+  <main class="compartida">
+    <div class="icono">🍽️</div>
+    <h1 id="nombre">Te han compartido una receta</h1>
+    <p>La receta completa, con sus ingredientes, pasos y temporizadores, está en la app de Yococino.</p>
+    <a class="boton-app" id="abrir" href="https://yococino.expo.app">Abrir la receta en Yococino</a>
+    <br>
+    <a class="boton-sec" id="descargar" data-app href="index.html#descargar">¿No tienes la app? Descárgala</a>
+    <p class="peq">Yococino te prepara el menú de la semana y la lista de la compra según tus gustos. Prueba gratis 7 días.</p>
+  </main>
+  <script src="tiendas.js"></script>
+  <script>
+    // receta.html?id=123&n=Nombre → abre la receta en la app (iPhone: yococino://; Android: intent con la
+    // tienda de reserva; ordenador: la versión web).
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var id = (q.get('id') || '').replace(/[^0-9]/g, '');
+      var nombre = (q.get('n') || '').slice(0, 120);
+      if (nombre) {
+        document.getElementById('nombre').textContent = nombre;
+        document.title = nombre + ' · Yococino';
+      }
+      if (!id) return;
+      var ua = navigator.userAgent || '';
+      var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      var android = /Android/.test(ua);
+      var enlace = 'https://yococino.expo.app/receta/' + id;
+      if (ios) enlace = 'yococino://receta/' + id;
+      if (android) enlace = 'intent://receta/' + id + '#Intent;scheme=yococino;package=app.yococino;S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=app.yococino') + ';end';
+      document.getElementById('abrir').href = enlace;
+      if (ios || android) setTimeout(function () { location.href = enlace; }, 400);
+    })();
+  </script>
+</body>
+</html>

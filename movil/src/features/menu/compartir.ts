@@ -6,6 +6,9 @@ import type { ComponentRef, RefObject } from 'react';
 import { cantidadTexto } from './cantidades';
 import type { Receta } from './tipos';
 
+// Enlace que abre la receta en la app (o lleva a descargarla).
+export const enlaceReceta = (r: Receta) => `https://yococino.app/receta.html?id=${r.id}&n=${encodeURIComponent(r.nombre)}`;
+
 export function textoReceta(r: Receta): string {
   const ingredientes = (r.ingredientes ?? [])
     .map((i) => {
@@ -20,7 +23,7 @@ export function textoReceta(r: Receta): string {
     r.minutos ? `⏱ ${r.minutos} min · 1 ración` : '',
     ingredientes ? `\nIngredientes:\n${ingredientes}` : '',
     pasos ? `\nPreparación:\n${pasos}` : '',
-    '\nReceta de Yococino, tu menú y tus recetas hechos para ti 👉 https://yococino.app',
+    `\nÁbrela en Yococino 👉 ${enlaceReceta(r)}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -52,7 +55,7 @@ export async function compartirConFoto(tarjeta: RefObject<ComponentRef<typeof Vi
   if (Platform.OS === 'web' || !tarjeta.current) return compartirReceta(r);
   const uri = await captureRef(tarjeta.current as never, { format: 'jpg', quality: 0.9, result: 'tmpfile' });
   if (Platform.OS === 'ios') {
-    const res = await Share.share({ url: uri, message: `🍽️ ${r.nombre}\nLa receta completa en Yococino 👉 https://yococino.app` });
+    const res = await Share.share({ url: uri, message: `🍽️ ${r.nombre}\nLa receta completa en Yococino 👉 ${enlaceReceta(r)}` });
     return res.action === Share.dismissedAction ? 'cancelada' : 'compartida';
   }
   if (!(await Sharing.isAvailableAsync())) return compartirReceta(r);
