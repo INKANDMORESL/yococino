@@ -501,7 +501,7 @@ Si no queda bien (masas que suben mucho, bandejas grandes, líquidos, gratinados
 }
 
 // ---------- Versión 1.2: repaso del recetario ----------
-const PRECIOS_POR_TANDA = 60;
+const PRECIOS_POR_TANDA = 40;
 const REPASO_POR_TANDA = 6;
 const COSTES_POR_TANDA = 300;
 
@@ -531,7 +531,7 @@ async function preciosGuardados(admin: Cliente): Promise<Map<string, Precio>> {
   return precios;
 }
 
-// Precio medio de los ingredientes que aún no lo tienen (modelo barato, de 60 en 60).
+// Precio medio de los ingredientes que aún no lo tienen (modelo barato, de 40 en 40).
 async function ponerPrecios(admin: Cliente) {
   const [nombres, precios] = await Promise.all([nombresIngredientes(admin), preciosGuardados(admin)]);
   const faltan = [...nombres.entries()].filter(([n]) => !precios.has(n));
@@ -561,7 +561,8 @@ El agua del grifo vale 0. Sé realista y no redondees a lo alto.`,
         },
       },
     },
-    maxTokens: 4000,
+    maxTokens: 8000,
+    aprovecharCortada: true,
   });
   const porNumero = new Map((r.precios ?? []).map((p) => [Number(p.n), p]));
   // Los que la IA no conteste quedan con precio vacío (cuentan como 0) para no preguntar siempre lo mismo.
