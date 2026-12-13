@@ -37,7 +37,7 @@ async function aprovechar(req: Request): Promise<Response> {
     if (si && p.tipo === 'congelar') {
       // La cena de la semana siguiente pasa a ser lo que se congela (mismo plato, misma ración del destino).
       const { data: o } = await admin.from('comidas').select('receta_id, receta:recetas(kcal)').eq('id', p.origen_comida_id).eq('user_id', user.id).maybeSingle();
-      const { data: d } = await admin.from('comidas').select('id, fecha, hecha, factor').eq('id', p.destino_comida_id).eq('user_id', user.id).maybeSingle();
+      const { data: d } = await admin.from('comidas').select('id, fecha, hecha, factor, receta_id, kcal').eq('id', p.destino_comida_id).eq('user_id', user.id).maybeSingle();
       if (!o || !d || d.hecha || d.fecha < hoy) return fallo(409, 'tarde', 'Esta propuesta ya no se puede hacer.');
       const kcal = Number((o.receta as { kcal?: number } | null)?.kcal ?? 0);
       await admin
@@ -45,8 +45,33 @@ async function aprovechar(req: Request): Promise<Response> {
         .update({ receta_id: o.receta_id, ...(kcal ? { kcal: Math.round(kcal * Number(d.factor ?? 1)) } : {}) })
         .eq('id', d.id)
         .eq('user_id', user.id);
+      // Para poder deshacerlo: el plato que había esa noche.
+      await admin.from('aprovechamientos').update({ destino_receta_original: d.receta_id, destino_kcal_original: d.kcal }).eq('id', p.id);
     }
     await admin.from('aprovechamientos').update({ estado: si ? 'si' : 'no', respondido_at: new Date().toISOString() }).eq('id', p.id);
+    return responder({ ok: true });
+  }
+
+  if (cuerpo.accion === 'deshacer') {
+    // «Ya no lo voy a hacer»: vuelve a la normalidad (cantidades normales y, si se congelaba, la cena de antes).
+    const { data: p } = await admin
+      .from('aprovechamientos')
+      .select('id, tipo, estado, destino_comida_id, destino_receta_original, destino_kcal_original')
+      .eq('id', Number(cuerpo.id))
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (!p) return fallo(404, 'no_existe', 'Esto ya no está.');
+    if (p.tipo === 'congelar' && p.destino_receta_original) {
+      const { data: d } = await admin.from('comidas').select('id, fecha, hecha').eq('id', p.destino_comida_id).eq('user_id', user.id).maybeSingle();
+      if (d && !d.hecha && d.fecha >= hoy) {
+        await admin
+          .from('comidas')
+          .update({ receta_id: p.destino_receta_original, ...(p.destino_kcal_original != null ? { kcal: p.destino_kcal_original } : {}) })
+          .eq('id', d.id)
+          .eq('user_id', user.id);
+      }
+    }
+    await admin.from('aprovechamientos').update({ estado: 'no', respondido_at: new Date().toISOString() }).eq('id', p.id);
     return responder({ ok: true });
   }
 

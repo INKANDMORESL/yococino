@@ -21,6 +21,12 @@ export async function aprovecharSemana(): Promise<{ propuestas: Propuesta[]; ace
   return { propuestas: (data?.propuestas ?? []) as Propuesta[], aceptadas: (data?.aceptadas ?? []) as Propuesta[] };
 }
 
+// «Ya no lo voy a hacer»: cantidades normales otra vez y, si era congelar, vuelve la cena que había.
+export async function deshacerAprovechamiento(id: number): Promise<void> {
+  const { error } = await supabase.functions.invoke('aprovechar', { body: { accion: 'deshacer', id } });
+  if (error) throw error;
+}
+
 export async function responderPropuesta(id: number, si: boolean): Promise<void> {
   const { error } = await supabase.functions.invoke('aprovechar', { body: { accion: 'responder', id, si } });
   if (error) throw error;
@@ -34,6 +40,7 @@ export const cuandoTexto = (fecha: string, tipo: string) => {
 
 // Aprovechamientos aceptados en los que entra una comida (como origen o como destino).
 export interface Aprovechado {
+  id: number;
   tipo: 'base' | 'congelar';
   base: string | null;
   papel: 'origen' | 'destino';
@@ -41,6 +48,7 @@ export interface Aprovechado {
 }
 
 type Fila = {
+  id: number;
   tipo: 'base' | 'congelar';
   base: string | null;
   origen_comida_id: number;
@@ -56,7 +64,7 @@ export async function aprovechadosDe(comidaIds: number[]): Promise<Map<number, A
   const { data } = await supabase
     .from('aprovechamientos')
     .select(
-      'tipo, base, origen_comida_id, destino_comida_id, origen:comidas!origen_comida_id(fecha, tipo_comida, receta:recetas(nombre)), destino:comidas!destino_comida_id(fecha, tipo_comida, receta:recetas(nombre))',
+      'id, tipo, base, origen_comida_id, destino_comida_id, origen:comidas!origen_comida_id(fecha, tipo_comida, receta:recetas(nombre)), destino:comidas!destino_comida_id(fecha, tipo_comida, receta:recetas(nombre))',
     )
     .eq('estado', 'si')
     .or(`origen_comida_id.in.(${lista}),destino_comida_id.in.(${lista})`);
@@ -68,10 +76,10 @@ export async function aprovechadosDe(comidaIds: number[]): Promise<Map<number, A
     if ((f.origen && estaFuera(fuera, f.origen)) || (f.destino && estaFuera(fuera, f.destino))) continue;
     const poner = (id: number, a: Aprovechado) => res.set(id, [...(res.get(id) ?? []), a]);
     if (f.destino && comidaIds.includes(f.origen_comida_id)) {
-      poner(f.origen_comida_id, { tipo: f.tipo, base: f.base, papel: 'origen', otra: { fecha: f.destino.fecha, tipo: f.destino.tipo_comida, nombre: f.destino.receta?.nombre ?? '' } });
+      poner(f.origen_comida_id, { id: f.id, tipo: f.tipo, base: f.base, papel: 'origen', otra: { fecha: f.destino.fecha, tipo: f.destino.tipo_comida, nombre: f.destino.receta?.nombre ?? '' } });
     }
     if (f.origen && comidaIds.includes(f.destino_comida_id)) {
-      poner(f.destino_comida_id, { tipo: f.tipo, base: f.base, papel: 'destino', otra: { fecha: f.origen.fecha, tipo: f.origen.tipo_comida, nombre: f.origen.receta?.nombre ?? '' } });
+      poner(f.destino_comida_id, { id: f.id, tipo: f.tipo, base: f.base, papel: 'destino', otra: { fecha: f.origen.fecha, tipo: f.origen.tipo_comida, nombre: f.origen.receta?.nombre ?? '' } });
     }
   }
   return res;

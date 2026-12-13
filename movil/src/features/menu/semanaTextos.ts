@@ -45,3 +45,13 @@ export function diasDeLaSemana(hoy: string): string[] {
   const lunes = sumarDias(manana, -((deISO(manana).getDay() + 6) % 7));
   return Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i));
 }
+
+// Lo ya aceptado, en una línea (para la lista de «Tu semana»).
+export function textoAceptada(p: Propuesta): string {
+  const base = p.base_nombre ?? 'la base';
+  const origen = cuandoTexto(p.origen.fecha, p.origen.tipo);
+  const destino = cuandoTexto(p.destino.fecha, p.destino.tipo);
+  return p.tipo === 'congelar'
+    ? `❄️ ${mayus(origen)} haces el doble de «${p.origen.receta.nombre}» y congelas la mitad para ${destino}.`
+    : `🍳 ${mayus(origen)}, con «${p.origen.receta.nombre}», haces el doble de ${base} para «${p.destino.receta.nombre}» ${destino}.`;
+}

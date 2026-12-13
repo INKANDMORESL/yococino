@@ -10,11 +10,11 @@ import { BarraPestanasSuelta } from '../src/components/BarraPestanas';
 import { borrarCache } from '../src/lib/cache';
 import { useAuth } from '../src/lib/auth';
 import { cargarComidas } from '../src/features/menu/api';
-import { aprovecharSemana, responderPropuesta, type Propuesta } from '../src/features/menu/aprovechar';
+import { aprovecharSemana, deshacerAprovechamiento, responderPropuesta, type Propuesta } from '../src/features/menu/aprovechar';
 import { hoyISO, nombreDia, sumarDias } from '../src/features/menu/fechas';
 import { fotoPequena } from '../src/features/menu/fotos';
 import { ponerFuera } from '../src/features/menu/fuera';
-import { diasDeLaSemana, recordatorio, textoPropuesta } from '../src/features/menu/semanaTextos';
+import { diasDeLaSemana, recordatorio, textoAceptada, textoPropuesta } from '../src/features/menu/semanaTextos';
 import { TIPOS, type Comida } from '../src/features/menu/tipos';
 import { colors, radius, shadow, space, type } from '../src/theme';
 
@@ -58,7 +58,8 @@ export default function SemanaPantalla() {
   const principales = (comidas ?? []).filter((c) => c.tipo_comida === 'almuerzo' || c.tipo_comida === 'cena');
   const futuras = principales.filter((c) => c.fecha >= hoy);
   const fueraN = futuras.filter((c) => c.fuera).length;
-  const recordatorios = aceptadas.map((p) => ({ p, texto: recordatorio(p, hoy) })).filter((x): x is { p: Propuesta; texto: string } => !!x.texto);
+  // Todo lo aceptado: lo de hoy y mañana con su recordatorio; lo demás, en una línea. Siempre con «Ya no».
+  const recordatorios = aceptadas.map((p) => ({ p, texto: recordatorio(p, hoy) ?? textoAceptada(p) }));
 
   const cambiar = async (fecha: string, tipos: string[], fuera: boolean, clave: string) => {
     if (!sesion) return;
@@ -94,6 +95,19 @@ export default function SemanaPantalla() {
     }
   };
 
+  const deshacer = async (p: Propuesta) => {
+    setOcupado(`d${p.id}`);
+    try {
+      await deshacerAprovechamiento(p.id);
+      ['compra:hoy', 'compra:3d', 'compra:semana'].forEach(borrarCache);
+    } catch {
+      setError('No se ha podido deshacer. Revisa tu conexión.');
+    } finally {
+      await cargar();
+      setOcupado(null);
+    }
+  };
+
   const abrirReceta = (c: Comida) => {
     if (c.receta_id) router.push({ pathname: '/receta/[id]', params: { id: String(c.receta_id), comida: String(c.id) } });
   };
@@ -119,7 +133,7 @@ export default function SemanaPantalla() {
 
           {recordatorios.length ? (
             <View style={{ gap: space.md }}>
-              <Text style={s.seccion}>Para hoy y mañana</Text>
+              <Text style={s.seccion}>Cocinas una vez, comes dos</Text>
               {recordatorios.map(({ p, texto }) => (
                 <View key={p.id} style={s.recordatorio}>
                   <View style={s.pareja}>
@@ -127,7 +141,12 @@ export default function SemanaPantalla() {
                     <Text style={s.parejaFlecha}>→</Text>
                     <Foto receta={p.destino.receta} estilo={s.parejaFoto} />
                   </View>
-                  <Text style={[type.body, { flex: 1, color: colors.ink }]}>{texto}</Text>
+                  <View style={{ flex: 1, gap: 8 }}>
+                    <Text style={[type.body, { color: colors.ink }]}>{texto}</Text>
+                    <Pressable onPress={() => deshacer(p)} disabled={!!ocupado} accessibilityRole="button" hitSlop={6} style={s.yaNo}>
+                      <Text style={s.yaNoTexto}>{ocupado === `d${p.id}` ? 'Deshaciendo…' : 'Ya no lo voy a hacer'}</Text>
+                    </Pressable>
+                  </View>
                 </View>
               ))}
             </View>
@@ -258,6 +277,8 @@ const s = StyleSheet.create({
   flechaVolver: { fontSize: 26, lineHeight: 28, color: colors.ink, marginTop: -2 },
   seccion: { fontSize: 20, fontWeight: '800', color: colors.ink },
   recordatorio: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.lemonSoft, borderRadius: radius.lg, padding: space.md },
+  yaNo: { alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
+  yaNoTexto: { fontSize: 13, fontWeight: '800', color: colors.oliveInk },
   pareja: { flexDirection: 'row', alignItems: 'center' },
   parejaFoto: { width: 46, height: 46, borderRadius: 23 },
   parejaFlecha: { fontSize: 16, fontWeight: '800', color: colors.olive, marginHorizontal: 4 },

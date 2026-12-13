@@ -28,10 +28,11 @@ import { NIVEL, NOMBRE_ALERGENO, TIPOS, type Comida, type Receta } from '../../s
 import { colors, radius, shadow, space, type } from '../../src/theme';
 import { conCambios } from '../../src/features/menu/cambios';
 import { ingredientesDelPaso } from '../../src/features/menu/pasoIngredientes';
-import { aprovechadosDe, cuandoTexto, multiplicador, type Aprovechado } from '../../src/features/menu/aprovechar';
+import { aprovechadosDe, cuandoTexto, deshacerAprovechamiento, multiplicador, type Aprovechado } from '../../src/features/menu/aprovechar';
 import { avisarAlTerminar, quitar as quitarAviso } from '../../src/lib/avisosTemporizador';
 import { terminarEnDirecto } from '../../src/lib/temporizadorEnDirecto';
 import { cocinandoAhora, cocinandoGuardado, guardarCocinando, type Cocinando } from '../../src/features/menu/cocinando';
+import { borrarCache } from '../../src/lib/cache';
 
 // Aviso al terminar un temporizador: vibración en el móvil y un pitido en la web.
 function avisarFin() {
@@ -692,9 +693,28 @@ function FichaReceta() {
           </View>
 
           {comida && comida.fecha >= hoyISO() && aprovechados.length ? (
-            <Text style={[type.small, { marginTop: space.xl }]}>
-              Este plato forma parte de «Cocina una vez, come dos» (lo haces de más o ya lo tienes guardado), así que no se puede cambiar.
-            </Text>
+            <View style={{ marginTop: space.xl, gap: space.sm }}>
+              <Text style={type.small}>
+                Este plato forma parte de «Cocina una vez, come dos» (lo haces de más o ya lo tienes guardado). Para cambiarlo, primero quítalo de ahí.
+              </Text>
+              <Pressable
+                onPress={async () => {
+                  try {
+                    for (const a of aprovechados) await deshacerAprovechamiento(a.id);
+                    ['compra:hoy', 'compra:3d', 'compra:semana'].forEach(borrarCache);
+                    setAprovechados([]);
+                    // Si era una cena con lo congelado, vuelve el plato de antes.
+                    if (aprovechados.some((a) => a.tipo === 'congelar' && a.papel === 'destino')) router.back();
+                  } catch {
+                    setError('No se ha podido deshacer. Revisa tu conexión.');
+                  }
+                }}
+                accessibilityRole="button"
+                style={s.enlace}
+              >
+                <Text style={s.enlaceTexto}>Ya no lo voy a hacer</Text>
+              </Pressable>
+            </View>
           ) : comida && comida.fecha >= hoyISO() ? (
             <View>
               <Text style={s.seccion}>¿No te apetece?</Text>
