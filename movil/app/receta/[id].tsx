@@ -1,6 +1,6 @@
 // Receta paso a paso, con las cantidades ajustadas a la ración de la persona.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BarraPestanasSuelta } from '../../src/components/BarraPestanas';
@@ -117,7 +117,7 @@ function FichaReceta() {
   const [enOlla, setEnOlla] = useState(false);
   // Compartir con foto: la tarjeta se pinta fuera de la pantalla y, cuando carga la foto, se captura y se comparte.
   const [compartiendo, setCompartiendo] = useState(false);
-  const tarjeta = useRef<View>(null);
+  const tarjeta = useRef<ComponentRef<typeof View>>(null);
   // Cocina una vez, come dos: si esta comida hace de más para otro día o usa lo que se guardó.
   const [aprovechados, setAprovechados] = useState<Aprovechado[]>([]);
   const avisados = useRef<Set<number>>(new Set([...temporizadores].filter(([, t]) => t.terminado).map(([paso]) => paso)));

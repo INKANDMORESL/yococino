@@ -2,7 +2,7 @@
 import { Platform, Share, type View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
-import type { RefObject } from 'react';
+import type { ComponentRef, RefObject } from 'react';
 import { cantidadTexto } from './cantidades';
 import type { Receta } from './tipos';
 
@@ -48,9 +48,9 @@ export async function compartirReceta(r: Receta): Promise<'compartida' | 'copiad
 
 // Con foto: se captura la tarjeta (foto del plato, nombre y yococino.app) y se comparte como imagen.
 // En iPhone va la imagen con un texto corto y el enlace; en Android, la imagen. En la web, el texto.
-export async function compartirConFoto(tarjeta: RefObject<View | null>, r: Receta): Promise<'compartida' | 'copiada' | 'cancelada'> {
+export async function compartirConFoto(tarjeta: RefObject<ComponentRef<typeof View> | null>, r: Receta): Promise<'compartida' | 'copiada' | 'cancelada'> {
   if (Platform.OS === 'web' || !tarjeta.current) return compartirReceta(r);
-  const uri = await captureRef(tarjeta, { format: 'jpg', quality: 0.9, result: 'tmpfile' });
+  const uri = await captureRef(tarjeta.current as never, { format: 'jpg', quality: 0.9, result: 'tmpfile' });
   if (Platform.OS === 'ios') {
     const res = await Share.share({ url: uri, message: `🍽️ ${r.nombre}\nLa receta completa en Yococino 👉 https://yococino.app` });
     return res.action === Share.dismissedAction ? 'cancelada' : 'compartida';

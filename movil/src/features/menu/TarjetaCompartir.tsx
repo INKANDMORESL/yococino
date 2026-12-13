@@ -1,6 +1,6 @@
 // Imagen para compartir una receta: la foto del plato con su nombre, el tiempo y «yococino.app».
 // Se pinta fuera de la pantalla y se captura como JPG (react-native-view-shot) para mandarla por WhatsApp, Instagram…
-import { forwardRef } from 'react';
+import { forwardRef, type ComponentRef } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../theme';
 import { NIVEL } from './tipos';
@@ -9,7 +9,7 @@ import type { Receta } from './tipos';
 export const ANCHO_TARJETA = 360;
 export const ALTO_TARJETA = 450;
 
-export const TarjetaCompartir = forwardRef<View, { receta: Receta; foto: string; listo: () => void }>(function TarjetaCompartir({ receta, foto, listo }, ref) {
+export const TarjetaCompartir = forwardRef<ComponentRef<typeof View>, { receta: Receta; foto: string; listo: () => void }>(function TarjetaCompartir({ receta, foto, listo }, ref) {
   const detalles = [receta.minutos ? `⏱ ${receta.minutos} min` : null, NIVEL[receta.nivel]].filter(Boolean).join('  ·  ');
   return (
     <View ref={ref} collapsable={false} style={s.tarjeta}>
