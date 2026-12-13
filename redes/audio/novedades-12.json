@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "tipo": "voz",
+      "nombre": "semana-leda",
+      "modelo": "gemini-3.8-flash-tts",
+      "voz": "Leda",
+      "texto": "# AUDIO PROFILE: Lucía\n## Friendly home cook from Madrid\n\n## THE SCENE: A bright kitchen in Madrid, Spain\nLucía is chatting with a close friend at home while cooking, relaxed and smiling.\n\n### DIRECTOR'S NOTES\nStyle: Natural, warm and conversational, like talking to a friend. Not an advert, not a radio presenter.\nAccent: Castilian Spanish exactly as spoken in Madrid, Spain (European Spanish, with the Spanish \"c\"/\"z\" sound). No Latin American accent at all.\nPacing: Flowing and continuous, one sentence straight into the next with only very short pauses.\n\n#### TRANSCRIPT\n[excited, warm] ¡Novedad en Yococino: organiza tu semana! [friendly] ¿El viernes comes fuera? Tócalo, marca «no como en casa»… y ya no entra en la compra. [curious] Y cocina una vez, come dos: si hoy haces sofrito, haz el doble y te sirve para mañana. [smiling] Te lo recuerda en el paso exacto: separa la mitad… y al día siguiente, sácalo de la nevera. [upbeat] Actualiza Yococino y organiza tu semana."
+    },
+    {
+      "tipo": "voz",
+      "nombre": "actividad-leda",
+      "modelo": "gemini-3.8-flash-tts",
+      "voz": "Leda",
+      "texto": "# AUDIO PROFILE: Lucía\n## Friendly home cook from Madrid\n\n## THE SCENE: A bright kitchen in Madrid, Spain\nLucía is chatting with a close friend at home while cooking, relaxed and smiling.\n\n### DIRECTOR'S NOTES\nStyle: Natural, warm and conversational, like talking to a friend. Not an advert, not a radio presenter.\nAccent: Castilian Spanish exactly as spoken in Madrid, Spain (European Spanish, with the Spanish \"c\"/\"z\" sound). No Latin American accent at all.\nPacing: Flowing and continuous, one sentence straight into the next with only very short pauses.\n\n#### TRANSCRIPT\n[excited, warm] ¡Novedad en Yococino: ahora también te mueves! [friendly] Elige cuántos días quieres, si entrenas en casa, en el gimnasio o fuera, y tu nivel. [warm] Te prepara el plan de la semana, adaptado a tu edad, y cada ejercicio viene con su vídeo para hacerlo bien. [smiling] ¿Solo quieres moverte un poco? Tienes retos para caminar… y logros. [upbeat] Y en Progreso, tu actividad y tu peso. Actualiza Yococino y empieza hoy."
+    }
+  ]
+}
