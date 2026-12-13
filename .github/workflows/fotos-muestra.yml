@@ -1,0 +1,30 @@
+name: Fotos de muestra para vídeos
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fotos:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar fotos de platos (comidas y cenas visibles)
+        run: |
+          Q="select json_agg(x) from (select id, nombre, tipo_comida, imagen from public.recetas where imagen is not null and not coalesce(oculta, false) and tipo_comida in ('almuerzo','cena') and privada_de is null and not coalesce(dulce, false) and not coalesce(solo_especial, false) and (nombre ilike any (array['%lentejas%','%garbanzos%','%pollo%','%merluza%','%salmón%','%pisto%','%crema de%','%tortilla%','%pavo%','%arroz%','%ensalada%','%alubias%'])) order by random() limit 24) x"
+          jq -n --arg q "$Q" '{query: $q, read_only: true}' > q.json
+          curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data @q.json > r.json
+          mkdir -p redes/fotos-muestra
+          jq -c '.[0].json_agg[]' r.json | while read -r R; do
+            ID=$(echo "$R" | jq -r .id); URL=$(echo "$R" | jq -r .imagen)
+            curl -sSL -o "redes/fotos-muestra/$ID.jpg" "$URL" || true
+          done
+          jq '[.[0].json_agg[] | {id, nombre, tipo_comida}]' r.json > redes/fotos-muestra/lista.json
+          echo "::notice title=Fotos::$(ls redes/fotos-muestra | wc -l)"
+      - name: Guardar
+        run: |
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add redes/fotos-muestra
+          git diff --cached --quiet || { git commit -m "Fotos de muestra para vídeos"; git pull --rebase; git push; }
