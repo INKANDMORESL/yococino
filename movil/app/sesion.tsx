@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BarraPestanasSuelta } from '../src/components/BarraPestanas';
 import { Aparecer, Aviso, Boton } from '../src/components';
 import { apuntarHecha, quitarHecha } from '../src/features/actividad/api';
+import { quitarAvisoActividad } from '../src/lib/avisosActividad';
 import { logros } from '../src/features/actividad/logros';
 import { gifDe, videoDe } from '../src/features/actividad/tipos';
 import { resumenSemana, useActividad } from '../src/features/actividad/useActividad';
@@ -33,7 +34,10 @@ export default function SesionPantalla() {
     try {
       const antes = logros(datos.hechas, datos.perfil.dias).filter((l) => l.conseguido).length;
       if (hecha) await quitarHecha(sesion.fecha, sesion.clave);
-      else await apuntarHecha(cuenta.user.id, sesion.fecha, sesion.clave, sesion.minutos);
+      else {
+        await apuntarHecha(cuenta.user.id, sesion.fecha, sesion.clave, sesion.minutos);
+        quitarAvisoActividad(sesion.fecha).catch(() => {});
+      }
       await recargar();
       if (!hecha) {
         const despues = logros([...datos.hechas, { fecha: sesion.fecha }], datos.perfil.dias).filter((l) => l.conseguido);

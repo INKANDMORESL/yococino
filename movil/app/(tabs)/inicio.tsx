@@ -416,6 +416,8 @@ export default function Inicio() {
             </View>
           ) : null}
 
+          <ActividadInicio donde="abajo" />
+
           {estado.tipo === 'listo' ? (
             <View style={{ marginTop: space.lg, gap: space.sm }}>
               <Text style={type.title}>Mi progreso</Text>

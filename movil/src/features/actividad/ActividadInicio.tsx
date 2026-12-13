@@ -1,18 +1,30 @@
-// Inicio: ventanita con la actividad de la semana, justo debajo del saludo. Al tocarla se abre la actividad.
+// Inicio: ventanita con la actividad de la semana, debajo del saludo (o al final si ya no queda nada esta semana). Al tocarla se abre la actividad.
 import { router } from 'expo-router';
+import { useEffect } from 'react';
+import { programarAvisosActividad } from '../../lib/avisosActividad';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, space, type } from '../../theme';
 import { hoyISO } from '../menu/fechas';
 import { diasDeLaSemana } from './plan';
 import { resumenSemana, useActividad } from './useActividad';
 
-export function ActividadInicio() {
+// «arriba» (bajo el saludo) solo los días con sesión y mientras no esté hecha; el resto, «abajo», al final de Inicio.
+// También programa el aviso de las 9:40 de los días con sesión (una vez, desde la tarjeta de arriba o abajo).
+export function ActividadInicio({ donde = 'arriba' }: { donde?: 'arriba' | 'abajo' }) {
   const { datos } = useActividad();
+  useEffect(() => {
+    if (!datos || donde !== 'arriba') return;
+    const r = resumenSemana(datos);
+    programarAvisosActividad(datos.sesiones.map((s) => ({ fecha: s.fecha, titulo: s.titulo, minutos: s.minutos, hecha: r.hecha(s) }))).catch(() => {});
+  }, [datos, donde]);
   if (!datos) return null;
+  const r0 = datos.perfil.dias ? resumenSemana(datos) : null;
+  const tocaHoy = !!r0?.deHoy && !r0.hecha(r0.deHoy);
+  if ((donde === 'arriba') !== tocaHoy) return null;
   const abrir = () => router.push('/actividad');
   if (!datos.perfil.dias) {
     return (
-      <Pressable onPress={abrir} accessibilityRole="button" style={s.caja}>
+      <Pressable onPress={abrir} accessibilityRole="button" style={[s.caja, donde === 'abajo' && { marginTop: space.lg }]}>
         <Text style={{ fontSize: 26 }}>🏃</Text>
         <View style={{ flex: 1 }}>
           <Text style={s.titulo}>¿Te animas a moverte?</Text>
@@ -27,7 +39,7 @@ export function ActividadInicio() {
   const dias = diasDeLaSemana(hoy);
   const texto = r.deHoy ? (r.hecha(r.deHoy) ? '¡Hoy ya está! 🎉' : `Hoy: ${r.deHoy.titulo} · ${r.deHoy.minutos} min`) : r.proxima ? `Próxima: ${r.proxima.titulo}` : '¡Semana completa! 🏅';
   return (
-    <Pressable onPress={abrir} accessibilityRole="button" accessibilityLabel={`Tu actividad esta semana: ${r.hechas} de ${r.total}. ${texto}`} style={s.caja}>
+    <Pressable onPress={abrir} accessibilityRole="button" accessibilityLabel={`Tu actividad esta semana: ${r.hechas} de ${r.total}. ${texto}`} style={[s.caja, donde === 'abajo' && { marginTop: space.lg }]}>
       <View style={{ flex: 1, gap: 6 }}>
         <View style={s.fila}>
           <Text style={s.titulo}>🏃 Tu actividad esta semana</Text>
