@@ -103,6 +103,14 @@ jobs:
           curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data @c.json > cr.txt
           echo "::notice title=Cliente::$(head -c 1500 cr.txt | tr '\n' ' ')"
 
+      - name: Aprovechar de las cuentas de administrador
+        continue-on-error: true
+        run: |
+          Q="select json_agg(x) from (select (select json_agg(json_build_object('semana', a.semana, 'tipo', a.tipo, 'base', a.base, 'estado', a.estado)) from public.aprovechamientos a where a.user_id = ad.user_id) as aprov, (select aprovechar from public.profiles where id = ad.user_id) as aprovechar, (select json_agg(json_build_object('f', c.fecha, 't', c.tipo_comida, 'n', r.nombre, 'rev', r.revision_12_at is not null, 'bases', r.bases, 'cong', r.congelable) order by c.fecha, c.tipo_comida) from public.comidas c join public.recetas r on r.id = c.receta_id where c.user_id = ad.user_id and c.tipo_comida in ('almuerzo','cena') and c.fecha between current_date and current_date + 15) as comidas from public.admins ad) x"
+          jq -n --arg q "$Q" '{query: $q, read_only: true}' > ap.json
+          curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data @ap.json > apr.txt
+          for n in 0 1 2 3 4; do t=$(tail -c +$((n*3400+1)) apr.txt | head -c 3400 | tr '\n' ' '); [ -n "$t" ] && echo "::notice title=Aprovechar $n::$t"; done
+
       - name: Cuentas de administrador
         continue-on-error: true
         run: |
