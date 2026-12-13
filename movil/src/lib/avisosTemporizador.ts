@@ -3,6 +3,7 @@
 // Las dos usan el mismo identificador, así que la de «¡Tiempo!» sustituye a la fija al llegar a cero.
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { empezarEnDirecto, terminarEnDirecto } from './temporizadorEnDirecto';
 
 const CANAL_FIN = 'temporizador-fin';
 const CANAL_MARCHA = 'temporizador-marcha';
@@ -51,11 +52,14 @@ const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2
 
 // Programa el aviso de un temporizador (clave única por receta y paso). Si no hay permiso, no hace nada.
 export async function avisarAlTerminar(clave: string, segundos: number, receta: string, paso: number) {
+  // iPhone: la cuenta atrás en grande en la pantalla de bloqueo y la isla dinámica (no necesita permiso de avisos).
+  await quitar(clave);
+  const enDirecto = empezarEnDirecto(clave, receta, paso, segundos);
   if (!(await preparar())) return;
   const id = `temporizador-${clave}`;
   try {
-    await quitar(clave);
-    await Notifications.scheduleNotificationAsync({
+    // Con la Actividad en directo no hace falta la notificación fija de «en marcha».
+    if (!enDirecto) await Notifications.scheduleNotificationAsync({
       identifier: id,
       content: {
         title: `⏱️ ${receta}`,
@@ -89,6 +93,7 @@ export async function avisarAlTerminar(clave: string, segundos: number, receta: 
 
 // Quita el aviso programado y la notificación fija (al pausar, cancelar o terminar con la app abierta).
 export async function quitar(clave: string) {
+  terminarEnDirecto(clave);
   const id = `temporizador-${clave}`;
   try {
     await Notifications.cancelScheduledNotificationAsync(id);

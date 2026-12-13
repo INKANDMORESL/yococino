@@ -71,7 +71,13 @@
           "color": "#4D6B3C"
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-widgets",
+        {
+          "frequentUpdates": false
+        }
+      ]
     ],
     "icon": "./assets/icon.png"
   }
