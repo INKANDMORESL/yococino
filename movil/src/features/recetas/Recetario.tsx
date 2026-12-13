@@ -54,6 +54,7 @@ const CATEGORIAS: { clave: string; texto: string; subs?: { clave: string; texto:
   { clave: 'vegetal', texto: '🥦 Sin carne ni pescado' },
   { clave: 'pasta_arroz', texto: '🍝 Pasta y arroz' },
   { clave: 'airfryer', texto: '🍟 Airfryer' },
+  { clave: 'economica', texto: '💰 Económicas' },
 ];
 
 const BUSCAR: Record<TipoComida, string> = {
@@ -245,7 +246,15 @@ export function Recetario({
 
 export function TarjetaReceta({ receta: r, favorita }: { receta: RecetaResumen; favorita?: boolean }) {
   const t = TIPOS[r.tipo_comida as TipoComida] ?? TIPOS.otro;
-  const detalles = [t.texto, r.minutos ? `${r.minutos} min` : null, r.minutos ? NIVEL[r.nivel] : null, kcalTexto(r.kcal)].filter(Boolean).join(' · ');
+  const detalles = [
+    t.texto,
+    r.minutos ? `${r.minutos} min` : null,
+    r.minutos ? NIVEL[r.nivel] : null,
+    kcalTexto(r.kcal),
+    r.coste ? `≈ ${r.coste.toFixed(2).replace('.', ',')} €` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const foto = fotoPequena(r);
   return (
     <Pressable

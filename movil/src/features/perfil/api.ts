@@ -15,7 +15,11 @@ export interface PerfilCompleto {
   actividad: Encuesta['actividad'];
   nivel_cocina: Encuesta['nivel'];
   aparatos: Encuesta['aparatos'] | null;
+  presupuesto_semana: number | null;
   comidas_dia: number | null;
+  deporte_dias: number | null;
+  deporte_lugar: Encuesta['deporteLugar'];
+  deporte_nivel: Encuesta['deporteNivel'];
   alergias: string[] | null;
   condiciones: string[] | null;
   no_me_gusta: string[] | null;
@@ -54,7 +58,11 @@ export function aEncuesta(p: PerfilCompleto, pesoActual: number | null): Encuest
     noMeGusta: p.no_me_gusta ?? [],
     nivel: p.nivel_cocina,
     aparatos: p.aparatos ?? encuestaVacia.aparatos,
+    presupuesto: p.presupuesto_semana === null || p.presupuesto_semana === undefined ? null : Number(p.presupuesto_semana),
     comidas,
+    deporteDias: p.deporte_dias ?? 0,
+    deporteLugar: p.deporte_lugar ?? null,
+    deporteNivel: p.deporte_nivel ?? null,
     hayPeques: (p.num_peques ?? 0) > 0,
     numPeques: Math.max(1, p.num_peques ?? 1),
     franjasPeques: p.franjas_peques ?? [],
@@ -77,7 +85,7 @@ export function cambioMenu(e: Encuesta, antes: Encuesta): CambioMenu {
   const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const orden = (l: string[]) => [...l].sort();
   if (!igual(orden(e.alergias), orden(antes.alergias)) || !igual(orden(e.condiciones), orden(antes.condiciones))) return 'todo_hoy';
-  if (e.objetivo !== antes.objetivo || e.actividad !== antes.actividad || e.comidas !== antes.comidas || (e.objetivo === 'perder' && e.pesoObjetivo !== antes.pesoObjetivo)) {
+  if (e.objetivo !== antes.objetivo || e.actividad !== antes.actividad || e.comidas !== antes.comidas || (e.presupuesto ?? null) !== (antes.presupuesto ?? null) || (e.objetivo === 'perder' && e.pesoObjetivo !== antes.pesoObjetivo)) {
     return 'todo_manana';
   }
   return 'solo_afectadas';
@@ -94,7 +102,11 @@ export async function guardarPreferencias(userId: string, e: Encuesta, antes: En
       actividad: e.actividad,
       nivel_cocina: e.nivel,
       aparatos: e.aparatos,
+      presupuesto_semana: e.presupuesto ?? null,
       comidas_dia: e.comidas,
+      deporte_dias: e.deporteDias ?? 0,
+      deporte_lugar: (e.deporteDias ?? 0) > 0 ? e.deporteLugar : null,
+      deporte_nivel: (e.deporteDias ?? 0) > 0 ? e.deporteNivel : null,
       alergias: e.alergias,
       condiciones: e.condiciones,
       no_me_gusta: e.noMeGusta,

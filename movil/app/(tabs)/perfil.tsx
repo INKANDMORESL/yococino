@@ -39,12 +39,16 @@ const COMPONENTE = { objetivo: PasoObjetivo, actividad: PasoActividad, salud: Pa
 
 function resumenSeccion(c: Seccion, e: Encuesta): string {
   if (c === 'objetivo') return e.objetivo === 'perder' ? `Perder peso, hasta ${e.pesoObjetivo} kg` : e.objetivo === 'musculo' ? 'Ganar músculo' : 'Mantener mi peso';
-  if (c === 'actividad')
-    return { nada: 'No hago deporte', poca: '1 o 2 días por semana', media: '3 o 4 días por semana', alta: '5 días o más' }[e.actividad ?? 'nada'];
+  if (c === 'actividad') {
+    const dias = e.deporteDias ?? 0;
+    return dias > 0
+      ? `Moverme ${dias} ${dias === 1 ? 'día' : 'días'} por semana${e.deporteLugar ? `, ${{ casa: 'en casa', gimnasio: 'en el gimnasio', fuera: 'al aire libre' }[e.deporteLugar]}` : ''}`
+      : { nada: 'No hago deporte', poca: '1 o 2 días por semana', media: '3 o 4 días por semana', alta: '5 días o más' }[e.actividad ?? 'nada'];
+  }
   if (c === 'salud') return e.alergias.length ? e.alergias.join(', ') : 'Ninguna';
   if (c === 'gustos') return e.noMeGusta.length ? e.noMeGusta.join(', ') : 'Nada en especial';
   if (c === 'cocina')
-    return `${{ facil: 'Fácil', medio: 'Medio', elaborado: 'Me gusta cocinar' }[e.nivel ?? 'facil']}, ${e.comidas} comidas al día${(e.aparatos ?? []).includes('airfryer') ? ', con airfryer' : ''}`;
+    return `${{ facil: 'Fácil', medio: 'Medio', elaborado: 'Me gusta cocinar' }[e.nivel ?? 'facil']}, ${e.comidas} comidas al día${(e.aparatos ?? []).includes('airfryer') ? ', con airfryer' : ''}${(e.aparatos ?? []).includes('olla') ? ', con olla exprés' : ''}, ${e.presupuesto ? `${e.presupuesto} €/semana` : 'sin límite de gasto'}`;
   return e.hayPeques ? `${e.numPeques === 4 ? '4 o más' : e.numPeques} en casa` : 'No';
 }
 

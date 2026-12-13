@@ -32,3 +32,12 @@ export function fechaLarga(s: string): string {
   const d = deISO(s);
   return `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`;
 }
+
+// «hoy», «mañana» o «jueves 18» (en minúscula, para frases).
+export function diaLargo(s: string): string {
+  const hoy = hoyISO();
+  if (s === hoy) return 'hoy';
+  if (s === sumarDias(hoy, 1)) return 'mañana';
+  const d = deISO(s);
+  return `${DIAS[d.getDay()]} ${d.getDate()}`;
+}

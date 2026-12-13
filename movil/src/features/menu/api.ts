@@ -108,6 +108,7 @@ export interface RecetaResumen {
   imagen_mini?: string | null;
   especial?: string | null; // «🎄 Especial Navidad»
   aviso?: string | null; // «Tiene alto contenido en azúcar.»
+  coste?: number | null; // € por ración, aproximado
 }
 
 // Recetario: solo devuelve recetas aptas para la persona, por páginas («siguiente» = desde dónde seguir; null = no hay más).

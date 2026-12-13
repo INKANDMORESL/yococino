@@ -10,3 +10,4 @@ export { Logo } from './Logo';
 export { Opcion } from './Opcion';
 export { Separador } from './Separador';
 export { Tarjeta } from './Tarjeta';
+export { BarraDeslizante } from './BarraDeslizante';

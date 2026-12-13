@@ -79,7 +79,7 @@ function Tarjeta({ receta: r }: { receta: RecetaResumen }) {
           {r.nombre}
         </Text>
         <Text style={s.detalles} numberOfLines={1}>
-          {[r.minutos ? `${r.minutos} min` : null, kcalTexto(r.kcal)].filter(Boolean).join(' · ')}
+          {[r.minutos ? `${r.minutos} min` : null, kcalTexto(r.kcal), r.coste ? `≈ ${r.coste.toFixed(2).replace('.', ',')} €` : null].filter(Boolean).join(' · ')}
         </Text>
       </View>
     </Pressable>

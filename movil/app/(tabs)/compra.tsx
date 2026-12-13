@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Aparecer, Aviso, BarraProgreso, Chip, Contador, Tarjeta } from '../../src/components';
 import { borrarMarcas, cargarComensales, cargarFuera, cargarIngredientes, cargarMarcas, guardarComensales, guardarFuera, guardarMarca } from '../../src/features/compra/api';
-import { SECCIONES, agruparCompra, cantidadCompra, type Articulo, type ComidaConIngredientes, type Comensales } from '../../src/features/compra/lista';
+import { SECCIONES, agruparCompra, cantidadCompra, costeCompra, type Articulo, type ComidaConIngredientes, type Comensales } from '../../src/features/compra/lista';
 import { deISO, hoyISO, sumarDias } from '../../src/features/menu/fechas';
 import { TIPOS, type TipoComida } from '../../src/features/menu/tipos';
 import { useAuth } from '../../src/lib/auth';
@@ -40,6 +40,7 @@ export default function Compra() {
   const [verFiltro, setVerFiltro] = useState(false);
   const elegidas = useMemo(() => comidas.filter((c) => !c.id || !fuera.has(c.id)), [comidas, fuera]);
   const articulos: Articulo[] = useMemo(() => agruparCompra(elegidas, casa ?? undefined), [elegidas, casa]);
+  const coste = useMemo(() => costeCompra(elegidas, casa ?? undefined), [elegidas, casa]);
   const conReceta = comidas.filter((c) => c.receta && c.id);
   const porDia = useMemo(() => {
     const m = new Map<string, ComidaConIngredientes[]>();
@@ -145,6 +146,12 @@ export default function Compra() {
             <Chip key={r.clave} texto={r.texto} elegido={rango === r.clave} onPress={() => setRango(r.clave)} />
           ))}
         </View>
+        {coste ? (
+          <View style={s.coste}>
+            <Text style={s.costeNumero}>≈ {coste} €</Text>
+            <Text style={[type.small, { flex: 1 }]}>Coste aproximado de esta compra, con precios medios de supermercado.</Text>
+          </View>
+        ) : null}
 
         {conReceta.length ? (
           <Tarjeta style={{ gap: space.md }}>
@@ -325,6 +332,8 @@ export default function Compra() {
 }
 
 const s = StyleSheet.create({
+  coste: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.lemonSoft, borderRadius: radius.lg, padding: space.md },
+  costeNumero: { fontSize: 22, fontWeight: '800', color: colors.ink },
   contador: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   boton: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.leaf, alignItems: 'center', justifyContent: 'center' },
   botonTexto: { fontSize: 22, fontWeight: '700', color: colors.oliveInk, lineHeight: 24 },

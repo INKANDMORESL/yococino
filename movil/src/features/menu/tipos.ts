@@ -51,6 +51,12 @@ export interface Receta {
   aparatos?: string[] | null;
   origen_url?: string | null;
   origen_autor?: string | null;
+  // Versión 1.2
+  pasos_olla?: string[] | null; // pasos para hacerla en olla exprés (solo las que tiene sentido)
+  coste_racion?: number | null; // € por ración, aproximado
+  congelable?: boolean | null;
+  meses_congelado?: number | null;
+  bases?: { base: string; paso: number; ingredientes: string[] }[] | null;
 }
 
 export interface Comida {

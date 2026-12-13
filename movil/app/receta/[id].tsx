@@ -27,6 +27,7 @@ import { NIVEL, NOMBRE_ALERGENO, TIPOS, type Comida, type Receta } from '../../s
 import { colors, radius, shadow, space, type } from '../../src/theme';
 import { conCambios } from '../../src/features/menu/cambios';
 import { ingredientesDelPaso } from '../../src/features/menu/pasoIngredientes';
+import { aprovechadosDe, cuandoTexto, multiplicador, type Aprovechado } from '../../src/features/menu/aprovechar';
 import { avisarAlTerminar, quitar as quitarAviso } from '../../src/lib/avisosTemporizador';
 import { cocinandoAhora, cocinandoGuardado, guardarCocinando, type Cocinando } from '../../src/features/menu/cocinando';
 
@@ -62,6 +63,18 @@ function temporizadoresDe(c: Cocinando | null): Map<number, Temporizador> {
     (c?.temporizadores ?? []).map(([paso, t]) => [paso, !t.terminado && t.fin !== null && t.fin <= ahora ? { ...t, terminado: true, restante: 0 } : t]),
   );
 }
+
+const NOMBRE_BASE: Record<string, string> = {
+  sofrito: 'sofrito',
+  caldo: 'caldo',
+  salsa_tomate: 'salsa de tomate',
+  legumbres_cocidas: 'legumbres cocidas',
+  arroz_cocido: 'arroz cocido',
+  patata_cocida: 'patata cocida',
+  verduras_asadas: 'verduras asadas',
+  pollo_cocinado: 'pollo cocinado',
+  huevo_cocido: 'huevos cocidos',
+};
 
 function Marca({ hecha }: { hecha: boolean }) {
   const escala = useLatido(hecha);
@@ -99,6 +112,10 @@ function FichaReceta() {
   const [peques, setPeques] = useState<{ hay: boolean; franjas: string[] }>({ hay: false, franjas: [] });
   const [cambiando, setCambiando] = useState<'catalogo' | 'nueva' | null>(null);
   const [denuncia, setDenuncia] = useState<'cerrada' | 'abierta' | 'enviando' | 'enviada'>('cerrada');
+  // Olla exprés: se ven los pasos adaptados (solo en las recetas que tienen sentido).
+  const [enOlla, setEnOlla] = useState(false);
+  // Cocina una vez, come dos: si esta comida hace de más para otro día o usa lo que se guardó.
+  const [aprovechados, setAprovechados] = useState<Aprovechado[]>([]);
   const avisados = useRef<Set<number>>(new Set([...temporizadores].filter(([, t]) => t.terminado).map(([paso]) => paso)));
   const restaurado = useRef(!!guardado);
 
@@ -218,6 +235,17 @@ function FichaReceta() {
     };
   }, [id, comidaParam]);
 
+  useEffect(() => {
+    if (!comida) return;
+    let vivo = true;
+    aprovechadosDe([comida.id])
+      .then((m) => vivo && setAprovechados(m.get(comida.id) ?? []))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [comida]);
+
   const factor = comida?.factor ?? 1;
   // Para cuántos se cocina: empieza con los comensales de casa (los de la lista de la compra) y se puede cambiar aquí.
   const [casa, setCasa] = useState<Comensales | null>(leerCache<Comensales>('compra:casa') ?? null);
@@ -336,13 +364,37 @@ function FichaReceta() {
   const t = TIPOS[receta.tipo_comida] ?? TIPOS.otro;
   const activos = [...temporizadores.entries()].filter(([, x]) => x.fin !== null || x.terminado);
   const proximo = activos.find(([, x]) => x.terminado) ?? activos.sort((a, b) => restante(a[1]) - restante(b[1]))[0];
-  const meta = [t.texto, receta.minutos ? `${receta.minutos} min` : null, NIVEL[receta.nivel], nutricion[0] ? `${nutricion[0][1]} kcal` : null].filter(
+  const meta = [
+    t.texto,
+    receta.minutos ? `${receta.minutos} min` : null,
+    NIVEL[receta.nivel],
+    nutricion[0] ? `${nutricion[0][1]} kcal` : null,
+    receta.coste_racion ? `≈ ${Number(receta.coste_racion).toFixed(2).replace('.', ',')} €/ración` : null,
+    receta.congelable ? `❄️ Se congela${receta.meses_congelado ? ` (${receta.meses_congelado} ${receta.meses_congelado === 1 ? 'mes' : 'meses'})` : ''}` : null,
+  ].filter(
     Boolean,
   ) as string[];
 
   // Ingredientes cambiados desde la lista de la compra («Equivalente»): se ven ya cambiados en esta comida.
   const cambios = comida?.cambios ?? {};
-  const vista = Object.keys(cambios).length ? conCambios(receta, cambios) : receta;
+  const conOlla = enOlla && receta.pasos_olla?.length ? { ...receta, pasos: receta.pasos_olla } : receta;
+  const vista = Object.keys(cambios).length ? conCambios(conOlla, cambios) : conOlla;
+  // Cantidad de cada ingrediente según lo que se aprovecha: el doble si se hace de más, nada si ya está hecho.
+  const cuanto = (ing: { nombre: string; cantidad: number | null; unidad: string | null }) => {
+    const m = multiplicador(ing.nombre, aprovechados, receta.bases);
+    return m === 0 ? 'ya lo tienes' : cantidadTexto(ing.cantidad, ing.unidad, factorTotal * m, ing.nombre);
+  };
+  const avisosAprovechar = aprovechados.map((a) => {
+    const cuando = cuandoTexto(a.otra.fecha, a.otra.tipo);
+    const base = NOMBRE_BASE[a.base ?? ''] ?? 'la base';
+    if (a.tipo === 'congelar')
+      return a.papel === 'origen'
+        ? `❄️ Haz el doble y congela la mitad en un táper: lo cenarás ${cuando}. Las cantidades ya están dobladas.`
+        : `❄️ Lo tienes congelado de ${cuando}: pásalo a la nevera la noche antes y caliéntalo bien hasta que humee.`;
+    return a.papel === 'origen'
+      ? `🍳 Haz el doble de ${base} y guarda la mitad en un táper en la nevera para ${cuando} (${a.otra.nombre}). Las cantidades ya están dobladas.`
+      : `♻️ Usa ${base === 'la base' ? base : `el ${base}`} que guardaste ${cuando}: sáltate esa parte de la receta.`;
+  });
 
   return (
     <View style={s.pantalla}>
@@ -437,7 +489,7 @@ function FichaReceta() {
                       {ing.nombre.charAt(0).toUpperCase() + ing.nombre.slice(1)}
                       {ing.nota ? <Text style={s.ingNota}> ({ing.nota})</Text> : null}
                     </Text>
-                    <Text style={[s.ingCantidad, hecho && s.tachado]}>{cantidadTexto(ing.cantidad, ing.unidad, factorTotal, ing.nombre)}</Text>
+                    <Text style={[s.ingCantidad, hecho && s.tachado]}>{cuanto(ing)}</Text>
                   </Pressable>
                 );
               })}
@@ -454,6 +506,35 @@ function FichaReceta() {
 
           <Aparecer retraso={140}>
             <Text style={s.seccion}>Preparación</Text>
+            {avisosAprovechar.map((a) => (
+              <View key={a} style={{ marginBottom: space.md }}>
+                <Aviso tono="hoja" texto={a} />
+              </View>
+            ))}
+            {receta.pasos_olla?.length ? (
+              <Pressable
+                onPress={() => {
+                  setEnOlla(!enOlla);
+                  setPasosHechos(new Set());
+                }}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: enOlla }}
+                style={[s.olla, enOlla && s.ollaActiva]}
+              >
+                <Text style={{ fontSize: 24 }}>♨️</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.ollaTitulo, enOlla && { color: '#fff' }]}>{enOlla ? 'Haciéndola en olla exprés' : 'Hacerla en olla exprés'}</Text>
+                  <Text style={[type.small, enOlla && { color: 'rgba(255,255,255,0.85)' }]}>
+                    {enOlla ? 'Toca para volver a la receta normal.' : 'Mismos ingredientes, mucho menos tiempo de fuego.'}
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null}
+            {enOlla ? (
+              <Text style={[type.small, { marginBottom: space.md }]}>
+                No llenes la olla más de 2/3 (con legumbres, la mitad) y sigue siempre las instrucciones de tu olla.
+              </Text>
+            ) : null}
             <View style={{ gap: space.md }}>
               {vista.pasos.map((paso, i) => {
                 const hecho = pasosHechos.has(i);
@@ -479,7 +560,7 @@ function FichaReceta() {
                           const usados = ingredientesDelPaso(paso, vista.ingredientes);
                           return usados.length ? (
                             <Text style={s.pasoCantidades}>
-                              {usados.map((ing) => `${ing.nombre.charAt(0).toUpperCase() + ing.nombre.slice(1)}: ${cantidadTexto(ing.cantidad, ing.unidad, factorTotal, ing.nombre)}`).join('  ·  ')}
+                              {usados.map((ing) => `${ing.nombre.charAt(0).toUpperCase() + ing.nombre.slice(1)}: ${cuanto(ing)}`).join('  ·  ')}
                             </Text>
                           ) : null;
                         })()}
@@ -756,6 +837,9 @@ const s = StyleSheet.create({
   paso: { flexDirection: 'row', gap: space.lg, alignItems: 'flex-start', backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, ...shadow },
   pasoEtiqueta: { fontSize: 13, fontWeight: '700', color: colors.olive },
   pasoNumero: { fontSize: 32, fontWeight: '800', color: colors.ink, lineHeight: 36 },
+  olla: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.leafSoft, borderRadius: radius.lg, padding: space.md, marginBottom: space.md },
+  ollaActiva: { backgroundColor: colors.olive },
+  ollaTitulo: { fontSize: 16, fontWeight: '700', color: colors.ink },
   pasoCantidades: { fontSize: 13, lineHeight: 18, color: colors.muted, fontWeight: '600' },
   pasoTexto: { fontSize: 19, lineHeight: 27, color: colors.ink },
   nota: { borderRadius: radius.md, padding: space.lg },

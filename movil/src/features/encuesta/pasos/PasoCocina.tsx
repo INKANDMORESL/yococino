@@ -2,6 +2,7 @@ import { Text, View } from 'react-native';
 import { Aparecer, Chip, Opcion } from '../../../components';
 import { space, type } from '../../../theme';
 import { OPCIONES, type Aparato, type Nivel } from '../modelo';
+import { Presupuesto } from '../Presupuesto';
 import { ps } from './estilos';
 import type { PasoProps } from './tipos';
 
@@ -15,7 +16,7 @@ export function PasoCocina({ e, cambiar }: PasoProps) {
       ))}
       <Aparecer retraso={260} style={{ gap: space.md, marginTop: space.lg }}>
         <Text style={type.heading}>¿Qué tienes en tu cocina?</Text>
-        <Text style={type.small}>Marca todo lo que tengas. Si tienes airfryer, también te pondremos recetas para ella.</Text>
+        <Text style={type.small}>Marca todo lo que tengas. Si tienes airfryer u olla exprés, te diremos cómo usarlas en las recetas.</Text>
         <View style={ps.chips}>
           {OPCIONES.aparatos.map((o) => {
             // Encuestas a medias guardadas antes de esta pregunta no traen la lista.
@@ -32,7 +33,10 @@ export function PasoCocina({ e, cambiar }: PasoProps) {
           })}
         </View>
       </Aparecer>
-      <Aparecer retraso={320} style={{ gap: space.md, marginTop: space.lg }}>
+      <Aparecer retraso={300} style={{ marginTop: space.lg }}>
+        <Presupuesto valor={e.presupuesto ?? null} cambiar={(v) => cambiar({ presupuesto: v })} />
+      </Aparecer>
+      <Aparecer retraso={340} style={{ gap: space.md, marginTop: space.lg }}>
         <Text style={type.heading}>¿Cuántas comidas haces al día?</Text>
         <View style={ps.chips}>
           {OPCIONES.comidas.map((n) => (

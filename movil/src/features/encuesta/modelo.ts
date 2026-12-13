@@ -6,7 +6,9 @@ export type Objetivo = 'perder' | 'mantener' | 'musculo';
 export type Actividad = 'nada' | 'poca' | 'media' | 'alta';
 export type Nivel = 'facil' | 'medio' | 'elaborado';
 export type FranjaPeques = '1-3' | '4-8' | '9-13' | '14-17';
-export type Aparato = 'horno' | 'airfryer' | 'microondas' | 'robot';
+export type Aparato = 'horno' | 'airfryer' | 'microondas' | 'robot' | 'olla';
+export type LugarDeporte = 'casa' | 'gimnasio' | 'fuera';
+export type NivelDeporte = 'moverse' | 'suave' | 'medio' | 'intenso';
 
 export interface Fecha {
   dia: string;
@@ -28,7 +30,11 @@ export interface Encuesta {
   noMeGusta: string[];
   nivel: Nivel | null;
   aparatos: Aparato[];
+  presupuesto: number | null; // € de comida por persona y semana; null = me da igual
   comidas: 3 | 4 | 5;
+  deporteDias: number; // días a la semana para moverse (0 = de momento no)
+  deporteLugar: LugarDeporte | null;
+  deporteNivel: NivelDeporte | null;
   hayPeques: boolean | null;
   numPeques: number;
   franjasPeques: FranjaPeques[];
@@ -48,7 +54,11 @@ export const encuestaVacia: Encuesta = {
   noMeGusta: [],
   nivel: null,
   aparatos: ['horno', 'microondas'],
+  presupuesto: null,
   comidas: 5,
+  deporteDias: 3,
+  deporteLugar: null,
+  deporteNivel: null,
   hayPeques: null,
   numPeques: 1,
   franjasPeques: [],
@@ -100,6 +110,18 @@ export const OPCIONES = {
     { valor: 'horno', texto: '🔥 Horno' },
     { valor: 'microondas', texto: '📡 Microondas' },
     { valor: 'robot', texto: '🥣 Robot de cocina' },
+    { valor: 'olla', texto: '♨️ Olla exprés' },
+  ],
+  deporteLugar: [
+    { valor: 'casa', texto: '🏠 En casa' },
+    { valor: 'gimnasio', texto: '🏋️ En el gimnasio' },
+    { valor: 'fuera', texto: '🌳 Al aire libre' },
+  ],
+  deporteNivel: [
+    { valor: 'moverse', texto: 'Solo moverme un poco', detalle: 'Caminar y estirar, con retos sencillos' },
+    { valor: 'suave', texto: 'Suave', detalle: 'Ejercicios fáciles de fuerza y movilidad' },
+    { valor: 'medio', texto: 'Medio', detalle: 'Ya hago algo de ejercicio' },
+    { valor: 'intenso', texto: 'Intenso', detalle: 'Entreno a menudo y quiero más' },
   ],
   comidas: [3, 4, 5] as const,
   franjasPeques: [
@@ -189,7 +211,12 @@ export const erroresPaso = (paso: number, e: Encuesta): string | null => {
     }
     return null;
   }
-  if (paso === 2) return e.actividad ? null : 'Elige tu nivel de actividad.';
+  if (paso === 2) {
+    if (!e.actividad) return 'Elige tu nivel de actividad.';
+    if (e.deporteDias > 0 && !e.deporteLugar) return 'Dinos dónde prefieres moverte.';
+    if (e.deporteDias > 0 && !e.deporteNivel) return 'Elige cuánto quieres moverte.';
+    return null;
+  }
   if (paso === 5) return e.nivel ? null : 'Elige cuánto tiempo quieres dedicar a cocinar.';
   if (paso === 6) {
     if (e.hayPeques === null) return 'Dinos si hay niños en casa.';
@@ -205,6 +232,6 @@ export const PASOS = [
   { titulo: 'Actividad', subtitulo: '¿Cuánto te mueves en una semana normal?' },
   { titulo: 'Tu salud', subtitulo: 'Nunca te propondremos nada con lo que no puedas comer.' },
   { titulo: 'Tus gustos', subtitulo: 'Lo que no te gusta no aparecerá en tus menús.' },
-  { titulo: 'Tu cocina', subtitulo: '¿Cuánto tiempo quieres dedicar a cocinar?' },
+  { titulo: 'Tu cocina', subtitulo: 'Tiempo para cocinar, aparatos y presupuesto.' },
   { titulo: 'En casa', subtitulo: 'Para preparar también recetas para los peques.' },
 ] as const;

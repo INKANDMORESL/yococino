@@ -1,6 +1,7 @@
 // Junta los ingredientes de varias comidas en una lista de la compra.
 import { mayuscula, normalizar } from '../../lib/texto';
 import { enPiezas } from '../menu/piezas';
+import { multiplicador, type Aprovechado } from '../menu/aprovechar';
 
 export const SECCIONES: { clave: string; texto: string; emoji: string }[] = [
   { clave: 'fruta_verdura', texto: 'Frutas y verduras', emoji: '🥦' },
@@ -24,7 +25,15 @@ export interface ComidaConIngredientes {
   tipo_comida?: string;
   factor: number;
   cambios?: Record<string, string> | null; // ingredientes cambiados con «Equivalente»: { merluza: 'rosada' }
-  receta: { id?: number; nombre?: string; ingredientes: IngredienteCompra[] } | null;
+  receta: {
+    id?: number;
+    nombre?: string;
+    coste_racion?: number | null;
+    bases?: { base: string; ingredientes: string[] }[] | null;
+    ingredientes: IngredienteCompra[];
+  } | null;
+  // Cocina una vez, come dos: lo que se hace de más (el doble) o ya está hecho (nada que comprar).
+  aprovecha?: Aprovechado[];
 }
 
 export interface Articulo {
@@ -55,9 +64,11 @@ export function agruparCompra(comidas: ComidaConIngredientes[], casa: Comensales
       const i = cambiado ? { ...original, nombre: cambiado } : original;
       const nombre = normalizar(i.nombre);
       if (!nombre) continue;
+      const veces = multiplicador(original.nombre, c.aprovecha ?? [], c.receta?.bases);
+      if (veces === 0) continue; // ya está hecho otro día
       const unidad = i.unidad && UNIDADES_SUMABLES.has(i.unidad) ? i.unidad : 'al gusto';
       const clave = `${nombre}|${unidad}`;
-      const cantidad = unidad === 'al gusto' || i.cantidad === null ? null : i.cantidad * ((c.factor || 1) + otros);
+      const cantidad = unidad === 'al gusto' || i.cantidad === null ? null : i.cantidad * ((c.factor || 1) + otros) * veces;
       const previo = mapa.get(clave);
       if (previo) {
         previo.platos += 1;
@@ -75,6 +86,23 @@ export function agruparCompra(comidas: ComidaConIngredientes[], casa: Comensales
     }
   }
   return [...mapa.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+// Coste aproximado de la compra (precios medios de supermercado): ración de cada receta por los que coméis.
+export function costeCompra(comidas: ComidaConIngredientes[], casa: Comensales = { adultos: 1, peques: 0 }): number | null {
+  const otros = Math.max(0, casa.adultos - 1) + Math.max(0, casa.peques) * RACION_PEQUE;
+  let total = 0;
+  let conPrecio = 0;
+  for (const c of comidas) {
+    const coste = c.receta?.coste_racion;
+    if (coste === null || coste === undefined) continue;
+    conPrecio++;
+    const congelar = (c.aprovecha ?? []).find((a) => a.tipo === 'congelar');
+    const veces = congelar ? (congelar.papel === 'origen' ? 2 : 0) : 1;
+    total += Number(coste) * ((c.factor || 1) + otros) * veces;
+  }
+  // Sin precios aún (recetas recién creadas): mejor no enseñar un total engañoso.
+  return conPrecio && conPrecio >= comidas.filter((c) => c.receta).length * 0.8 ? Math.round(total) : null;
 }
 
 // Cantidad para comprar: se redondea hacia arriba (no se compra medio huevo).
