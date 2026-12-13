@@ -14,7 +14,7 @@ import { aprovecharSemana, responderPropuesta, type Propuesta } from '../src/fea
 import { hoyISO, nombreDia, sumarDias } from '../src/features/menu/fechas';
 import { fotoPequena } from '../src/features/menu/fotos';
 import { ponerFuera } from '../src/features/menu/fuera';
-import { diasSemana, recordatorio, textoPropuesta } from '../src/features/menu/semanaTextos';
+import { diasDeLaSemana, recordatorio, textoPropuesta } from '../src/features/menu/semanaTextos';
 import { TIPOS, type Comida } from '../src/features/menu/tipos';
 import { colors, radius, shadow, space, type } from '../src/theme';
 
@@ -35,7 +35,7 @@ function Foto({ receta, estilo, apagada }: { receta: Comida['receta'] | Propuest
 export default function SemanaPantalla() {
   const { sesion } = useAuth();
   const hoy = hoyISO();
-  const dias = useMemo(() => Array.from({ length: diasSemana(hoy) }, (_, i) => sumarDias(hoy, i)), [hoy]);
+  const dias = useMemo(() => diasDeLaSemana(hoy), [hoy]);
   const [comidas, setComidas] = useState<Comida[] | null>(null);
   const [propuestas, setPropuestas] = useState<Propuesta[]>([]);
   const [aceptadas, setAceptadas] = useState<Propuesta[]>([]);
@@ -56,7 +56,8 @@ export default function SemanaPantalla() {
 
   const volver = () => (router.canGoBack() ? router.back() : router.navigate('/inicio'));
   const principales = (comidas ?? []).filter((c) => c.tipo_comida === 'almuerzo' || c.tipo_comida === 'cena');
-  const fueraN = principales.filter((c) => c.fuera).length;
+  const futuras = principales.filter((c) => c.fecha >= hoy);
+  const fueraN = futuras.filter((c) => c.fuera).length;
   const recordatorios = aceptadas.map((p) => ({ p, texto: recordatorio(p, hoy) })).filter((x): x is { p: Propuesta; texto: string } => !!x.texto);
 
   const cambiar = async (fecha: string, tipos: string[], fuera: boolean, clave: string) => {
@@ -112,7 +113,7 @@ export default function SemanaPantalla() {
           <Aparecer>
             <Text style={type.display}>Tu semana</Text>
             <Text style={[type.body, { marginTop: 2 }]}>
-              {comidas ? `${principales.length - fueraN} comidas en casa${fueraN ? ` · ${fueraN} fuera` : ''}` : 'Cargando…'}
+              {comidas ? `${futuras.length - fueraN} comidas en casa${fueraN ? ` · ${fueraN} fuera` : ''}` : 'Cargando…'}
             </Text>
           </Aparecer>
 
@@ -180,19 +181,20 @@ export default function SemanaPantalla() {
             const delDia = TOMAS.map((t) => ({ ...t, comida: principales.find((c) => c.fecha === fecha && c.tipo_comida === t.tipo) })).filter((t) => t.comida);
             if (!delDia.length) return null;
             const todoFuera = delDia.every((t) => t.comida!.fuera);
+            const pasado = fecha < hoy;
             return (
               <Aparecer key={fecha} retraso={n * 40}>
-                <View style={s.dia}>
+                <View style={[s.dia, pasado && { opacity: 0.55 }]}>
                   <View style={s.diaCabecera}>
                     <Text style={s.diaNombre}>{nombreDia(fecha)}</Text>
-                    <Pressable
+                    {pasado ? <Text style={type.small}>Ya pasó</Text> : <Pressable
                       onPress={() => cambiar(fecha, delDia.map((t) => t.tipo), !todoFuera, `${fecha}|dia`)}
                       disabled={!!ocupado}
                       accessibilityRole="button"
                       hitSlop={8}
                     >
                       <Text style={s.diaAccion}>{todoFuera ? 'Vuelvo a estar en casa' : 'Todo el día fuera'}</Text>
-                    </Pressable>
+                    </Pressable>}
                   </View>
                   <View style={s.platos}>
                     {delDia.map((t) => {
@@ -219,7 +221,7 @@ export default function SemanaPantalla() {
                               {c.receta?.nombre ?? 'Sin plato'}
                             </Text>
                           </Pressable>
-                          <Pressable
+                          {pasado ? null : <Pressable
                             onPress={() => cambiar(fecha, [t.tipo], !c.fuera, clave)}
                             disabled={!!ocupado}
                             accessibilityRole="switch"
@@ -232,7 +234,7 @@ export default function SemanaPantalla() {
                             ) : (
                               <Text style={[s.interruptorTexto, !c.fuera && { color: '#fff' }]}>{c.fuera ? '🚶 Fuera' : '🏠 En casa'}</Text>
                             )}
-                          </Pressable>
+                          </Pressable>}
                         </View>
                       );
                     })}

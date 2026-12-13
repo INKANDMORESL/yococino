@@ -39,5 +39,9 @@ export function recordatorio(p: Propuesta, hoy: string): string | null {
   return null;
 }
 
-// Días que enseña «Tu semana»: 7 desde hoy; el domingo, hoy y la semana que viene entera (8).
-export const diasSemana = (hoy: string) => (deISO(hoy).getDay() === 0 ? 8 : 7);
+// Días que enseña «Tu semana»: siempre de lunes a domingo. El domingo ya es la semana que viene.
+export function diasDeLaSemana(hoy: string): string[] {
+  const manana = sumarDias(hoy, 1);
+  const lunes = sumarDias(manana, -((deISO(manana).getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i));
+}
