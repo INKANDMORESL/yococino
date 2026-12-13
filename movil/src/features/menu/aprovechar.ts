@@ -3,6 +3,7 @@
 import { supabase } from '../../lib/supabase';
 import { normalizar } from '../../lib/texto';
 import { diaLargo } from './fechas';
+import { cargarFuera, estaFuera } from './fuera';
 
 export interface Propuesta {
   id: number;
@@ -13,10 +14,11 @@ export interface Propuesta {
   destino: { fecha: string; tipo: string; receta: { id: number; nombre: string } };
 }
 
-export async function propuestasSemana(): Promise<Propuesta[]> {
+// Pendientes de contestar y aceptadas que aún no han pasado (sin las de comidas fuera de casa).
+export async function aprovecharSemana(): Promise<{ propuestas: Propuesta[]; aceptadas: Propuesta[] }> {
   const { data, error } = await supabase.functions.invoke('aprovechar', { body: { accion: 'semana' } });
   if (error) throw error;
-  return (data?.propuestas ?? []) as Propuesta[];
+  return { propuestas: (data?.propuestas ?? []) as Propuesta[], aceptadas: (data?.aceptadas ?? []) as Propuesta[] };
 }
 
 export async function responderPropuesta(id: number, si: boolean): Promise<void> {
@@ -58,7 +60,12 @@ export async function aprovechadosDe(comidaIds: number[]): Promise<Map<number, A
     )
     .eq('estado', 'si')
     .or(`origen_comida_id.in.(${lista}),destino_comida_id.in.(${lista})`);
-  for (const f of (data ?? []) as unknown as Fila[]) {
+  const filas = (data ?? []) as unknown as Fila[];
+  const fechas = filas.flatMap((f) => [f.origen?.fecha, f.destino?.fecha]).filter((x): x is string => !!x).sort();
+  const fuera = fechas.length ? await cargarFuera(fechas[0], fechas[fechas.length - 1]).catch(() => new Set<string>()) : new Set<string>();
+  for (const f of filas) {
+    // Si una de las dos comidas es fuera de casa, no se aprovecha (ni el doble ni el «ya lo tienes»).
+    if ((f.origen && estaFuera(fuera, f.origen)) || (f.destino && estaFuera(fuera, f.destino))) continue;
     const poner = (id: number, a: Aprovechado) => res.set(id, [...(res.get(id) ?? []), a]);
     if (f.destino && comidaIds.includes(f.origen_comida_id)) {
       poner(f.origen_comida_id, { tipo: f.tipo, base: f.base, papel: 'origen', otra: { fecha: f.destino.fecha, tipo: f.destino.tipo_comida, nombre: f.destino.receta?.nombre ?? '' } });

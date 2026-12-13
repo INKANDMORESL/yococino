@@ -40,9 +40,9 @@ export function TarjetaComida({
         <View style={{ flex: 1 }}>
           <Text style={[s.tipo, siguiente && { color: colors.olive }]}>
             {t.texto}
-            {siguiente ? ' · ahora' : ''}
+            {comida.fuera ? ' · fuera de casa' : siguiente ? ' · ahora' : ''}
           </Text>
-          <Text style={[s.plato, comida.hecha && s.platoHecho]} numberOfLines={2}>
+          <Text style={[s.plato, (comida.hecha || comida.fuera) && s.platoHecho, comida.fuera && { textDecorationLine: 'line-through' }]} numberOfLines={2}>
             {comida.receta?.nombre ?? 'Plato sin receta'}
           </Text>
           {detalles ? <Text style={s.detalles}>{detalles}</Text> : null}

@@ -12,6 +12,7 @@ import { Platform } from 'react-native';
 import { aprovechadosDe, type Aprovechado } from '../features/menu/aprovechar';
 import { sumarDias } from '../features/menu/fechas';
 import { supabase } from './supabase';
+import { cargarFuera, estaFuera } from '../features/menu/fuera';
 
 const CANAL = 'avisos-cocina';
 const MAX_SEMANA = 3;
@@ -114,7 +115,8 @@ export async function programarAvisos(opciones: { hoy: string; finPrueba: string
     .lte('fecha', sumarDias(hoy, 7))
     .in('tipo_comida', ['almuerzo', 'cena'])
     .order('fecha');
-  const comidas = ((data ?? []) as unknown as ComidaAviso[]).filter((c) => c.receta && !c.hecha);
+  const fuera = await cargarFuera(hoy, sumarDias(hoy, 7)).catch(() => new Set<string>());
+  const comidas = ((data ?? []) as unknown as ComidaAviso[]).filter((c) => c.receta && !c.hecha && !estaFuera(fuera, c));
   const aprovechados = await aprovechadosDe(comidas.map((c) => c.id)).catch(() => new Map<number, Aprovechado[]>());
   const horaDe = (tipo: string) => (tipo === 'cena' ? horaCena : horaComida);
   const candidatos: Candidato[] = [];

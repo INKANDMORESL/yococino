@@ -3,6 +3,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { router } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import type { Comida, Receta } from './tipos';
+import { cargarFuera, estaFuera } from './fuera';
 
 export class ErrorMenu extends Error {
   readonly codigo: string;
@@ -23,7 +24,8 @@ export async function cargarComidas(desde: string, hasta: string): Promise<Comid
     .order('fecha')
     .order('orden');
   if (error) throw new ErrorMenu('No hemos podido cargar tu menú.', 'carga');
-  return (data ?? []) as unknown as Comida[];
+  const fuera = await cargarFuera(desde, hasta).catch(() => new Set<string>());
+  return ((data ?? []) as unknown as Comida[]).map((c) => ({ ...c, fuera: estaFuera(fuera, c) }));
 }
 
 export async function cargarReceta(id: number): Promise<Receta> {

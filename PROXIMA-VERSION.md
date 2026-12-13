@@ -14,6 +14,8 @@ Versión 1.2.0 (preparada el 13/12/2026, pendiente de lanzar en las tiendas):
 - Compartir recetas con foto.
 - Temporizador en grande en la pantalla de bloqueo del iPhone (Live Activity).
 - Avisos de cocina (como mucho 3 por semana, nunca seguidos) y aviso «te quedan 2 días de prueba». Se pueden apagar en Perfil.
+- «Organiza tu semana» en Inicio: marcar comidas o días fuera de casa (no se compran), ideas para aprovechar y qué cocinar de más hoy o mañana; recordatorios dentro de los pasos («separa la mitad», «saca de la nevera»).
+- Enlace de cada receta compartida que la abre en la app (yococino.app/receta.html).
 - Actividad física: días, lugar y nivel en la encuesta y en Perfil; plan semanal adaptado a la edad, ejercicios con animación y vídeo, retos y logros; tarjeta en Inicio y en Progreso.
 
 Al lanzarla:

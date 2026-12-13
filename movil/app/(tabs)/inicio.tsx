@@ -21,7 +21,7 @@ import { fueraDelPlan, usePlan } from '../../src/features/plan/plan';
 import { colors, radius, shadow, space, type } from '../../src/theme';
 import { useSubirAlTocarPestana } from '../../src/lib/subirArriba';
 import { EspecialInicio } from '../../src/features/especiales/EspecialInicio';
-import { AprovecharSemana } from '../../src/features/menu/AprovecharSemana';
+import { OrganizaSemana } from '../../src/features/menu/OrganizaSemana';
 import { ActividadInicio } from '../../src/features/actividad/ActividadInicio';
 import { programarAvisos } from '../../src/lib/avisosCocina';
 
@@ -321,7 +321,7 @@ export default function Inicio() {
           {preparando ? <PreparandoMenu listos={Math.min(listos.size, diasPlan.length)} total={diasPlan.length} /> : null}
           {error ? <Aviso tono="rosa" texto={error} /> : null}
           {error && !preparando ? <Boton texto="Reintentar" variante="suave" onPress={completarMes} /> : null}
-          {!preparando ? <AprovecharSemana /> : null}
+          {!preparando ? <OrganizaSemana comidas={comidas} hoy={hoy} onCambio={recargar} /> : null}
 
           {proxima ? (
             <Aparecer retraso={60}>

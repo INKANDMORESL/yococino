@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase';
+import { cargarFuera, estaFuera } from '../menu/fuera';
 
 export interface Peso {
   id: number;
@@ -126,20 +127,22 @@ export async function cargarNutricion(desde: string, hasta: string): Promise<{ d
   const [c, p] = await Promise.all([
     supabase
       .from('comidas')
-      .select('fecha, kcal, factor, hecha, receta:recetas(kcal, nutricion)')
+      .select('fecha, tipo_comida, kcal, factor, hecha, receta:recetas(kcal, nutricion)')
       .gte('fecha', desde)
       .lte('fecha', hasta),
     supabase.from('profiles').select('kcal_dia').maybeSingle(),
   ]);
+  const fuera = await cargarFuera(desde, hasta).catch(() => new Set<string>());
   if (c.error) throw new Error('No hemos podido cargar lo que comes.');
   const porDia = new Map<string, DiaNutricion>();
-  const filas = (c.data ?? []) as unknown as {
+  const filas = ((c.data ?? []) as unknown as {
     fecha: string;
+    tipo_comida: string;
     kcal: number | null;
     factor: number | null;
     hecha: boolean;
     receta: { kcal: number | null; nutricion: Record<string, number | null> | null } | null;
-  }[];
+  }[]).filter((f) => !estaFuera(fuera, f) || f.hecha);
   for (const f of filas) {
     const d =
       porDia.get(f.fecha) ??

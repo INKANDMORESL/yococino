@@ -399,8 +399,29 @@ function FichaReceta() {
         : `❄️ Lo tienes congelado de ${cuando}: pásalo a la nevera la noche antes y caliéntalo bien hasta que humee.`;
     return a.papel === 'origen'
       ? `🍳 Haz el doble de ${base} y guarda la mitad en un táper en la nevera para ${cuando} (${a.otra.nombre}). Las cantidades ya están dobladas.`
-      : `♻️ Usa ${base === 'la base' ? base : `el ${base}`} que guardaste ${cuando}: sáltate esa parte de la receta.`;
+      : `🧊 Antes de empezar, saca de la nevera ${base === 'la base' ? base : `el ${base}`} que hiciste ${cuando}: esa parte de la receta ya la tienes hecha.`;
   });
+
+  // Recordatorios dentro de los pasos: dónde separar la mitad (lo que se hace de más) y dónde usar lo guardado.
+  const notasPaso = new Map<number, string[]>();
+  const anotar = (i: number, t: string) => notasPaso.set(i, [...(notasPaso.get(i) ?? []), t]);
+  if (!enOlla || !receta.pasos_olla?.length) {
+    const pasosVista = receta.pasos ?? [];
+    for (const a of aprovechados) {
+      const cuando = cuandoTexto(a.otra.fecha, a.otra.tipo);
+      const base = NOMBRE_BASE[a.base ?? ''] ?? 'la base';
+      if (a.tipo === 'congelar') {
+        if (a.papel === 'origen' && pasosVista.length) anotar(pasosVista.length - 1, `✂️ Ahora separa la mitad en un táper: cuando se enfríe, al congelador. Es para ${cuando}.`);
+        continue;
+      }
+      const usaBase = pasosVista
+        .map((p, i) => ({ i, usados: ingredientesDelPaso(p, receta.ingredientes ?? []).filter((ing) => multiplicador(ing.nombre, [a], receta.bases) !== 1) }))
+        .filter((x) => x.usados.length);
+      if (!usaBase.length) continue;
+      if (a.papel === 'origen') anotar(usaBase[usaBase.length - 1].i, `✂️ Antes de seguir, separa la mitad de ${base} en un táper para ${cuando}.`);
+      else anotar(usaBase[0].i, `♻️ Esto ya lo tienes: usa ${base === 'la base' ? base : `el ${base}`} que guardaste ${cuando}.`);
+    }
+  }
 
   return (
     <View style={s.pantalla}>
@@ -570,6 +591,11 @@ function FichaReceta() {
                             </Text>
                           ) : null;
                         })()}
+                        {(notasPaso.get(i) ?? []).map((n) => (
+                          <Text key={n} style={s.pasoNota}>
+                            {n}
+                          </Text>
+                        ))}
                       </View>
                       {tiempo ? (
                         reloj ? (
@@ -867,6 +893,7 @@ const s = StyleSheet.create({
   olla: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.leafSoft, borderRadius: radius.lg, padding: space.md, marginBottom: space.md },
   ollaActiva: { backgroundColor: colors.olive },
   ollaTitulo: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  pasoNota: { fontSize: 14, fontWeight: '700', color: colors.oliveInk, backgroundColor: colors.lemonSoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginTop: 4, overflow: 'hidden' },
   pasoCantidades: { fontSize: 13, lineHeight: 18, color: colors.muted, fontWeight: '600' },
   pasoTexto: { fontSize: 19, lineHeight: 27, color: colors.ink },
   nota: { borderRadius: radius.md, padding: space.lg },

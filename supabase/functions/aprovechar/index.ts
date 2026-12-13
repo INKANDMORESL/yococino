@@ -52,6 +52,10 @@ async function aprovechar(req: Request): Promise<Response> {
 
   // Semana: se calcula una vez (si ya hay propuestas de esta semana, no se vuelve a proponer).
   const semana = lunesDe(hoy);
+  // Comidas y cenas fuera de casa («Organiza tu semana»): ni se proponen ni se cuentan.
+  const { data: fueraFilas } = await admin.from('fuera_casa').select('fecha, tipo_comida').eq('user_id', user.id).gte('fecha', hoy);
+  const fuera = new Set((fueraFilas ?? []).map((f: { fecha: string; tipo_comida: string }) => `${f.fecha}|${f.tipo_comida}`));
+  const estaFuera = (c: { fecha: string; tipo_comida: string } | null) => !!c && fuera.has(`${c.fecha}|${c.tipo_comida}`);
   const { data: perfil } = await admin.from('profiles').select('aprovechar').eq('id', user.id).maybeSingle();
   if (perfil?.aprovechar === false) return responder({ ok: true, propuestas: [] });
   const { count } = await admin.from('aprovechamientos').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('semana', semana);
@@ -64,7 +68,7 @@ async function aprovechar(req: Request): Promise<Response> {
       .lte('fecha', sumarDias(semana, 15))
       .eq('hecha', false);
     if (error) throw error;
-    const filas = ((data ?? []) as unknown as FilaComida[]).filter((c) => c.receta);
+    const filas = ((data ?? []) as unknown as FilaComida[]).filter((c) => c.receta && !estaFuera(c));
     const delDia = new Map<string, FilaComida[]>();
     for (const c of filas) delDia.set(c.fecha, [...(delDia.get(c.fecha) ?? []), c]);
     const recetaPorId = new Map(filas.map((c) => [c.receta!.id, c.receta!]));
@@ -90,27 +94,32 @@ async function aprovechar(req: Request): Promise<Response> {
     }
   }
 
-  const { data: pendientes } = await admin
+  const { data: filasSemana } = await admin
     .from('aprovechamientos')
     .select(
-      'id, tipo, base, origen:comidas!origen_comida_id(fecha, tipo_comida, receta:recetas(id, nombre)), destino:comidas!destino_comida_id(fecha, tipo_comida, receta:recetas(id, nombre))',
+      'id, tipo, base, estado, origen:comidas!origen_comida_id(fecha, tipo_comida, receta:recetas(id, nombre)), destino:comidas!destino_comida_id(fecha, tipo_comida, receta:recetas(id, nombre))',
     )
     .eq('user_id', user.id)
-    .eq('semana', semana)
-    .eq('estado', 'pendiente')
+    .in('estado', ['pendiente', 'si'])
+    .gte('semana', sumarDias(semana, -7))
     .order('id');
   type Parte = { fecha: string; tipo_comida: string; receta: { id: number; nombre: string } | null } | null;
-  const lista = ((pendientes ?? []) as unknown as { id: number; tipo: string; base: string | null; origen: Parte; destino: Parte }[])
-    .filter((p) => p.origen?.receta && p.destino?.receta && p.origen.fecha >= hoy)
-    .map((p) => ({
-      id: p.id,
-      tipo: p.tipo,
-      base: p.base,
-      base_nombre: p.base && p.base in BASES ? BASES[p.base as keyof typeof BASES].nombre : null,
-      origen: { fecha: p.origen!.fecha, tipo: p.origen!.tipo_comida, receta: p.origen!.receta },
-      destino: { fecha: p.destino!.fecha, tipo: p.destino!.tipo_comida, receta: p.destino!.receta },
-    }));
-  return responder({ ok: true, propuestas: lista });
+  type Fila = { id: number; tipo: string; base: string | null; estado: string; origen: Parte; destino: Parte };
+  const forma = (p: Fila) => ({
+    id: p.id,
+    tipo: p.tipo,
+    base: p.base,
+    base_nombre: p.base && p.base in BASES ? BASES[p.base as keyof typeof BASES].nombre : null,
+    origen: { fecha: p.origen!.fecha, tipo: p.origen!.tipo_comida, receta: p.origen!.receta },
+    destino: { fecha: p.destino!.fecha, tipo: p.destino!.tipo_comida, receta: p.destino!.receta },
+  });
+  const validas = ((filasSemana ?? []) as unknown as Fila[]).filter(
+    (p) => p.origen?.receta && p.destino?.receta && p.destino.fecha >= hoy && !estaFuera(p.origen) && !estaFuera(p.destino),
+  );
+  const lista = validas.filter((p) => p.estado === 'pendiente' && p.origen!.fecha >= hoy).map(forma);
+  // Las aceptadas que aún no han pasado, para recordarlas en «Organiza tu semana».
+  const aceptadas = validas.filter((p) => p.estado === 'si').map(forma);
+  return responder({ ok: true, propuestas: lista, aceptadas });
 }
 
 servir('aprovechar', aprovechar, 'No hemos podido preparar las ideas para aprovechar esta semana.');
