@@ -321,7 +321,7 @@ export default function Inicio() {
           {preparando ? <PreparandoMenu listos={Math.min(listos.size, diasPlan.length)} total={diasPlan.length} /> : null}
           {error ? <Aviso tono="rosa" texto={error} /> : null}
           {error && !preparando ? <Boton texto="Reintentar" variante="suave" onPress={completarMes} /> : null}
-          {!preparando ? <OrganizaSemana comidas={comidas} hoy={hoy} onCambio={recargar} /> : null}
+          {!preparando ? <OrganizaSemana comidas={comidas} hoy={hoy} /> : null}
 
           {proxima ? (
             <Aparecer retraso={60}>

@@ -10,8 +10,8 @@ export interface Propuesta {
   tipo: 'base' | 'congelar';
   base: string | null;
   base_nombre: string | null;
-  origen: { fecha: string; tipo: string; receta: { id: number; nombre: string } };
-  destino: { fecha: string; tipo: string; receta: { id: number; nombre: string } };
+  origen: { fecha: string; tipo: string; receta: { id: number; nombre: string; imagen?: string | null; imagen_mini?: string | null } };
+  destino: { fecha: string; tipo: string; receta: { id: number; nombre: string; imagen?: string | null; imagen_mini?: string | null } };
 }
 
 // Pendientes de contestar y aceptadas que aún no han pasado (sin las de comidas fuera de casa).

@@ -97,7 +97,7 @@ async function aprovechar(req: Request): Promise<Response> {
   const { data: filasSemana } = await admin
     .from('aprovechamientos')
     .select(
-      'id, tipo, base, estado, origen:comidas!origen_comida_id(fecha, tipo_comida, receta:recetas(id, nombre)), destino:comidas!destino_comida_id(fecha, tipo_comida, receta:recetas(id, nombre))',
+      'id, tipo, base, estado, origen:comidas!origen_comida_id(fecha, tipo_comida, receta:recetas(id, nombre, imagen, imagen_mini)), destino:comidas!destino_comida_id(fecha, tipo_comida, receta:recetas(id, nombre, imagen, imagen_mini))',
     )
     .eq('user_id', user.id)
     .in('estado', ['pendiente', 'si'])
