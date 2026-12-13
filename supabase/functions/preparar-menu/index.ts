@@ -33,6 +33,7 @@ import { frutasDelMes, mesDe } from '../_shared/temporada.ts';
 import { estacionDe, pegaConEstacion, reglaEstacion, temperaturaPlato } from '../_shared/estacion.ts';
 import { normalizar } from '../_shared/texto.ts';
 import { seHaceEnAirfryer } from '../_shared/aparatos.ts';
+import { compartenPrincipal, principalesDe } from '../_shared/categorias.ts';
 import { cercaDe, DIAS_ENTRE_MENOS, encajaPreferencia, NOMBRE_TOMA, type Preferencias } from '../_shared/preferencias.ts';
 
 // Planificar es sencillo y se hace a diario: modelo barato (ver costes.ts). Las recetas nuevas usan MODELO_RECETA.
@@ -223,6 +224,24 @@ async function preparar(req: Request): Promise<Response> {
   }
   const cabeEnMenos = (r: RecetaGuardada, fecha: string) => menos.every((m) => !encajaPreferencia(r, [m]) || !cercaDe(fecha, fechasMenos.get(m)!));
   const apuntarMenos = (r: RecetaGuardada, fecha: string) => menos.forEach((m) => encajaPreferencia(r, [m]) && fechasMenos.get(m)!.add(fecha));
+  // La comida y la cena del mismo día no repiten ingrediente principal (pollo y pollo, garbanzos y lentejas…).
+  const otraToma = (t: TipoComida): TipoComida | null => (t === 'almuerzo' ? 'cena' : t === 'cena' ? 'almuerzo' : null);
+  const principalesDia = new Map<string, Map<TipoComida, Set<string>>>();
+  const apuntarDia = (r: RecetaGuardada, fecha: string) => {
+    if (!otraToma(r.tipo_comida)) return;
+    const dia = principalesDia.get(fecha) ?? new Map<TipoComida, Set<string>>();
+    dia.set(r.tipo_comida, principalesDe(r));
+    principalesDia.set(fecha, dia);
+  };
+  for (const e of filasExistentes) {
+    const t = comidas[e.orden]?.tipo;
+    if (e.receta && t && otraToma(t)) apuntarDia({ ...(e.receta as unknown as RecetaGuardada), tipo_comida: t }, e.fecha);
+  }
+  const cabeEnDia = (r: RecetaGuardada, fecha: string) => {
+    const otra = otraToma(r.tipo_comida);
+    const ya = otra ? principalesDia.get(fecha)?.get(otra) : undefined;
+    return !ya || !compartenPrincipal(principalesDe(r), ya);
+  };
   const lineasPrefs = [
     ...(menos.length ? [`pocas veces, como mucho un plato cada 2 semanas en total, con: ${menos.join(', ')} (marcados «poco»; si ya hay uno en las 2 semanas de alrededor, no pongas ninguno)`] : []),
     ...tipos.filter((t) => prefTipo(t).length).map((t) => `${NOMBRE_TOMA[t]}: casi siempre con ${prefTipo(t).join(', ')} (marcados «le gusta»)`),
@@ -233,7 +252,7 @@ async function preparar(req: Request): Promise<Response> {
 
 Reglas obligatorias:
 - Nunca propongas platos con: ${describirRestricciones(restr)}. Si un plato suele llevarlo, propón la versión apta y dilo en el nombre (por ejemplo, "Pasta sin gluten con tomate").
-- Variedad: no repitas un mismo almuerzo o cena en 7 días. Desayunos y tomas pequeñas pueden repetirse como mucho 2 veces por semana.
+- Variedad: no repitas un mismo almuerzo o cena en 7 días. La comida y la cena del mismo día nunca llevan el mismo ingrediente principal (si a mediodía hay pollo, la cena no lleva pollo; si hay garbanzos u otra legumbre, la cena no lleva legumbres; igual con ternera, cerdo, pescado, marisco, huevos y pasta o arroz). Desayunos y tomas pequeñas pueden repetirse como mucho 2 veces por semana.
 - Equilibrio semanal: legumbres 2 a 4 veces, pescado al menos 3 (si se puede tomar), carne roja como mucho 2, verdura u hortaliza en almuerzo y cena, fruta a diario, cereales integrales cuando se pueda y pocos ultraprocesados.
 - Recetas de nivel ${nivel}: como máximo ${MINUTOS_NIVEL[nivel]} minutos.
 - Productos de temporada de ${mes} en España. La fruta fresca, siempre de temporada: ${frutasDelMes(numMes).join(', ')}. Varía la fruta a lo largo de la semana.
@@ -297,8 +316,9 @@ ${lineasCatalogo}`;
 
   const elegirDelCatalogo = (tipo: TipoComida, fecha: string): RecetaGuardada | null => {
     const todasDelTipo = catalogo.filter((r) => r.tipo_comida === tipo);
-    const caben = todasDelTipo.filter((r) => cabeEnMenos(r, fecha));
-    const delTipo = caben.length ? caben : todasDelTipo;
+    const caben = todasDelTipo.filter((r) => cabeEnMenos(r, fecha) && cabeEnDia(r, fecha));
+    const cabenEnDia = todasDelTipo.filter((r) => cabeEnDia(r, fecha));
+    const delTipo = caben.length ? caben : cabenEnDia.length ? cabenEnDia : todasDelTipo;
     const libres = delTipo.filter((r) => !usadas.has(r.id));
     // Sin IA: si tiene gustos para esta toma, primero las recetas que encajan.
     const libresQueGustan = libres.filter(encajaTipo);
@@ -383,10 +403,12 @@ ${lineasCatalogo}`;
       const eleccion = porTipo.get(tipo);
       let receta = eleccion?.recetaId ? porId.get(eleccion.recetaId) : eleccion?.clave ? resueltas.get(eleccion.clave) : null;
       // Lo que pidió «pocas veces» y ya salió hace poco se cambia por otra receta del catálogo.
-      if (!receta || !cabeEnMenos(receta, fecha)) receta = elegirDelCatalogo(tipo, fecha);
+      // …y si repite el ingrediente principal de la otra comida del día, también.
+      if (!receta || !cabeEnMenos(receta, fecha) || !cabeEnDia(receta, fecha)) receta = elegirDelCatalogo(tipo, fecha);
       if (!receta) break;
       usadas.add(receta.id);
       apuntarMenos(receta, fecha);
+      apuntarDia(receta, fecha);
       const kcalReceta = receta.kcal ?? KCAL_RACION_ESTANDAR[tipo];
       const factor = factorRacion(energia.kcal * parte, kcalReceta);
       filasDia.push({ user_id: user.id, fecha, orden, tipo_comida: tipo, receta_id: receta.id, factor, kcal: Math.round(kcalReceta * factor) });

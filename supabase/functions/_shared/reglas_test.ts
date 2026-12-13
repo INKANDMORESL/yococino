@@ -3,7 +3,7 @@ import { motivosNoApta, restriccionesDe, textoIncumple } from './alergenos.ts';
 import { comidasDelDia, edadEn, energiaDiaria, factorRacion } from './nutricion.ts';
 import { frutasDelMes, frutasFueraDeTemporada } from './temporada.ts';
 import { contieneAlimento, contienePalabra, limpiarNombre } from './texto.ts';
-import { categoriasDe } from './categorias.ts';
+import { categoriasDe, compartenPrincipal, principalesDe } from './categorias.ts';
 import { aparatosEnTexto, aparatosQueFaltan } from './aparatos.ts';
 import { cercaDe, encajaPreferencia, interpretarPreferencias } from './preferencias.ts';
 import { especialesDe, pascua } from './especiales.ts';
@@ -34,6 +34,11 @@ export const CASOS: Caso[] = [
     embedDe('https://www.tiktok.com/@cocina/video/7300000000000000000') === 'https://www.tiktok.com/embed/v2/7300000000000000000' &&
     embedDe('https://www.instagram.com/reel/Cabc123/') === 'https://www.instagram.com/reel/Cabc123/embed' &&
     embedDe('https://blog.com/receta') === null],
+  ['mismo día: pollo a mediodía y pollo en la cena se repite', () => compartenPrincipal(principalesDe({ nombre: 'Pollo al curry con arroz' }), principalesDe({ nombre: 'Ensalada de pollo y aguacate' }))],
+  ['mismo día: garbanzos y lentejas son legumbre las dos', () => compartenPrincipal(principalesDe({ nombre: 'Garbanzos con espinacas' }), principalesDe({ nombre: 'Lentejas estofadas' }))],
+  ['mismo día: pollo y merluza no se repiten', () => !compartenPrincipal(principalesDe({ nombre: 'Pollo al ajillo' }), principalesDe({ nombre: 'Merluza en salsa verde' }))],
+  ['mismo día: el caldo de pollo de unas lentejas no cuenta como pollo', () =>
+    !principalesDe({ nombre: 'Lentejas con verduras', ingredientes: [{ nombre: 'lentejas' }, { nombre: 'caldo de pollo' }] }).has('pollo')],
   ['gustos: «menos legumbres» no las quita, las deja pocas veces', () => { const p = interpretarPreferencias('Quiero que me aparezcan menos recetas con legumbres').prefs; return p.menos?.[0] === 'legumbres' && !p.evitar.length; }],
   ['gustos: «de vez en cuando» y «no tantas» son pocas veces', () => interpretarPreferencias('lentejas de vez en cuando').prefs.menos?.[0] === 'lentejas' && interpretarPreferencias('no tantas alubias').prefs.menos?.[0] === 'alubias'],
   ['gustos: «menos cantidad» o «al menos» no son un alimento', () => !interpretarPreferencias('comer menos cantidad').prefs.menos && !interpretarPreferencias('al menos fruta en el desayuno').prefs.menos],

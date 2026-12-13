@@ -51,3 +51,21 @@ export function categoriasDe(r: { nombre: string; ingredientes?: { nombre: strin
   if (seHaceEnAirfryer(r.aparatos, r.nota_airfryer)) categorias.add('airfryer');
   return { categorias: [...categorias], sub };
 }
+
+// Ingredientes principales de un plato, para no repetirlos en la comida y la cena del mismo día
+// (pollo y pollo, garbanzos y lentejas…). Se miran primero en el nombre del plato; si el nombre no dice nada,
+// en los ingredientes (así el caldo de pollo de unas lentejas no cuenta como pollo).
+export function principalesDe(r: { nombre: string; ingredientes?: { nombre: string }[] | null }): Set<string> {
+  const delNombre = categoriasDe({ nombre: r.nombre });
+  const dice = delNombre.sub.length > 0 || delNombre.categorias.some((c) => c !== 'vegetal');
+  const c = dice ? delNombre : categoriasDe({ nombre: r.nombre, ingredientes: r.ingredientes });
+  const principales = new Set<string>(c.sub);
+  for (const g of ['legumbres', 'huevos', 'marisco', 'pasta_arroz']) if ((c.categorias as string[]).includes(g)) principales.add(g);
+  for (const cat of ['carne', 'pescado']) {
+    const subs = Object.keys(SUBCATEGORIAS[cat]);
+    if ((c.categorias as string[]).includes(cat) && !c.sub.some((s) => subs.includes(s))) principales.add(cat);
+  }
+  return principales;
+}
+
+export const compartenPrincipal = (a: Set<string>, b: Set<string>) => [...a].some((x) => b.has(x));

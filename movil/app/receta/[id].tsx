@@ -26,6 +26,7 @@ import { hoyISO, sumarDias } from '../../src/features/menu/fechas';
 import { NIVEL, NOMBRE_ALERGENO, TIPOS, type Comida, type Receta } from '../../src/features/menu/tipos';
 import { colors, radius, shadow, space, type } from '../../src/theme';
 import { conCambios } from '../../src/features/menu/cambios';
+import { ingredientesDelPaso } from '../../src/features/menu/pasoIngredientes';
 import { avisarAlTerminar, quitar as quitarAviso } from '../../src/lib/avisosTemporizador';
 import { cocinandoAhora, cocinandoGuardado, guardarCocinando, type Cocinando } from '../../src/features/menu/cocinando';
 
@@ -471,7 +472,18 @@ function FichaReceta() {
                       <Text style={s.pasoNumero}>{i + 1}</Text>
                     </View>
                     <View style={{ flex: 1, gap: space.md }}>
-                      <Text style={s.pasoTexto}>{paso}</Text>
+                      <View style={{ gap: 4 }}>
+                        <Text style={s.pasoTexto}>{paso}</Text>
+                        {/* Cantidades de lo que se usa en este paso, para no tener que subir a la lista */}
+                        {(() => {
+                          const usados = ingredientesDelPaso(paso, vista.ingredientes);
+                          return usados.length ? (
+                            <Text style={s.pasoCantidades}>
+                              {usados.map((ing) => `${ing.nombre.charAt(0).toUpperCase() + ing.nombre.slice(1)}: ${cantidadTexto(ing.cantidad, ing.unidad, factorTotal, ing.nombre)}`).join('  ·  ')}
+                            </Text>
+                          ) : null;
+                        })()}
+                      </View>
                       {tiempo ? (
                         reloj ? (
                           <View style={[s.reloj, reloj.terminado && s.relojFin]}>
@@ -744,6 +756,7 @@ const s = StyleSheet.create({
   paso: { flexDirection: 'row', gap: space.lg, alignItems: 'flex-start', backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, ...shadow },
   pasoEtiqueta: { fontSize: 13, fontWeight: '700', color: colors.olive },
   pasoNumero: { fontSize: 32, fontWeight: '800', color: colors.ink, lineHeight: 36 },
+  pasoCantidades: { fontSize: 13, lineHeight: 18, color: colors.muted, fontWeight: '600' },
   pasoTexto: { fontSize: 19, lineHeight: 27, color: colors.ink },
   nota: { borderRadius: radius.md, padding: space.lg },
   nutricion: { flexDirection: 'row', gap: space.sm },
