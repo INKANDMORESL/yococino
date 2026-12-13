@@ -22,6 +22,7 @@ import { cambiarPromociones } from '../../src/lib/perfil';
 import { ComoComes } from '../../src/features/perfil/ComoComes';
 import { guardarCache, leerCache } from '../../src/lib/cache';
 import { colors, radius, shadow, space, type } from '../../src/theme';
+import { AjustesAvisos } from '../../src/features/perfil/AjustesAvisos';
 import { useSubirAlTocarPestana } from '../../src/lib/subirArriba';
 
 type Seccion = 'objetivo' | 'actividad' | 'salud' | 'gustos' | 'cocina' | 'casa';
@@ -302,6 +303,7 @@ export default function Perfil() {
                   <Text style={s.chevron}>↗</Text>
                 </Pressable>
               ))}
+              <AjustesAvisos />
               {promociones !== null ? (
                 <View style={[s.fila, s.separador]}>
                   <View style={s.icono}>

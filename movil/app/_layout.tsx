@@ -5,6 +5,7 @@ import { EncuestaProvider } from '../src/features/encuesta/store';
 import { Arranque } from '../src/components/Arranque';
 import { Marco } from '../src/components/Marco';
 import { AuthProvider, useAuth } from '../src/lib/auth';
+import { useAbrirAviso } from '../src/lib/abrirAviso';
 import { colors } from '../src/theme';
 
 // Animación del logo al abrir la app, hasta saber si hay sesión (Inicio se va cargando por detrás).
@@ -14,6 +15,7 @@ function AnimacionArranque() {
 }
 
 export default function Layout() {
+  useAbrirAviso();
   return (
     <SafeAreaProvider>
       <AuthProvider>

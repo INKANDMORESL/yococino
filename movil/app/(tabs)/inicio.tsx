@@ -22,6 +22,7 @@ import { colors, radius, shadow, space, type } from '../../src/theme';
 import { useSubirAlTocarPestana } from '../../src/lib/subirArriba';
 import { EspecialInicio } from '../../src/features/especiales/EspecialInicio';
 import { AprovecharSemana } from '../../src/features/menu/AprovecharSemana';
+import { programarAvisos } from '../../src/lib/avisosCocina';
 
 const DIAS = 30;
 const fechaCorta = (iso: string) => {
@@ -73,6 +74,13 @@ export default function Inicio() {
   const planRef = useRef(plan);
   planRef.current = plan;
   const enMarcha = useRef(false);
+  // Avisos de cocina (pocos y útiles) y el de fin de prueba: se reprograman al abrir Inicio con el menú listo, una vez al día.
+  const avisosHoy = useRef<string | null>(null);
+  useEffect(() => {
+    if (preparando || !plan || avisosHoy.current === hoy) return;
+    avisosHoy.current = hoy;
+    programarAvisos({ hoy, finPrueba: plan.estado === 'prueba' ? plan.finPrueba : null, pedirPermiso: true }).catch(() => {});
+  }, [preparando, plan, hoy]);
 
   useEffect(() => {
     activo.current = true;
