@@ -14,7 +14,7 @@ import { aprovecharSemana, responderPropuesta, type Propuesta } from '../src/fea
 import { hoyISO, nombreDia, sumarDias } from '../src/features/menu/fechas';
 import { fotoPequena } from '../src/features/menu/fotos';
 import { ponerFuera } from '../src/features/menu/fuera';
-import { recordatorio, textoPropuesta } from '../src/features/menu/semanaTextos';
+import { diasSemana, recordatorio, textoPropuesta } from '../src/features/menu/semanaTextos';
 import { TIPOS, type Comida } from '../src/features/menu/tipos';
 import { colors, radius, shadow, space, type } from '../src/theme';
 
@@ -35,7 +35,7 @@ function Foto({ receta, estilo, apagada }: { receta: Comida['receta'] | Propuest
 export default function SemanaPantalla() {
   const { sesion } = useAuth();
   const hoy = hoyISO();
-  const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => sumarDias(hoy, i)), [hoy]);
+  const dias = useMemo(() => Array.from({ length: diasSemana(hoy) }, (_, i) => sumarDias(hoy, i)), [hoy]);
   const [comidas, setComidas] = useState<Comida[] | null>(null);
   const [propuestas, setPropuestas] = useState<Propuesta[]>([]);
   const [aceptadas, setAceptadas] = useState<Propuesta[]>([]);
@@ -43,7 +43,7 @@ export default function SemanaPantalla() {
   const [error, setError] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
-    const [c, a] = await Promise.all([cargarComidas(dias[0], dias[6]).catch(() => [] as Comida[]), aprovecharSemana().catch(() => ({ propuestas: [], aceptadas: [] }))]);
+    const [c, a] = await Promise.all([cargarComidas(dias[0], dias[dias.length - 1]).catch(() => [] as Comida[]), aprovecharSemana().catch(() => ({ propuestas: [], aceptadas: [] }))]);
     setComidas(c);
     setPropuestas(a.propuestas);
     setAceptadas(a.aceptadas);

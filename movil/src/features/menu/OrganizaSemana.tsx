@@ -8,7 +8,7 @@ import { colors, radius, shadow, space } from '../../theme';
 import { aprovecharSemana, type Propuesta } from './aprovechar';
 import { sumarDias } from './fechas';
 import { fotoPequena } from './fotos';
-import { recordatorio } from './semanaTextos';
+import { diasSemana, recordatorio } from './semanaTextos';
 import type { Comida } from './tipos';
 
 export function OrganizaSemana({ comidas, hoy }: { comidas: Comida[]; hoy: string }) {
@@ -30,7 +30,7 @@ export function OrganizaSemana({ comidas, hoy }: { comidas: Comida[]; hoy: strin
     }, []),
   );
 
-  const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => sumarDias(hoy, i)), [hoy]);
+  const dias = useMemo(() => Array.from({ length: diasSemana(hoy) }, (_, i) => sumarDias(hoy, i)), [hoy]);
   const principales = comidas.filter((c) => dias.includes(c.fecha) && (c.tipo_comida === 'almuerzo' || c.tipo_comida === 'cena'));
   if (!principales.length) return null;
   const fuera = principales.filter((c) => c.fuera).length;

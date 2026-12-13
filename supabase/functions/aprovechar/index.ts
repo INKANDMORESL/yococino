@@ -51,7 +51,8 @@ async function aprovechar(req: Request): Promise<Response> {
   }
 
   // Semana: se calcula una vez (si ya hay propuestas de esta semana, no se vuelve a proponer).
-  const semana = lunesDe(hoy);
+  // El domingo ya se organiza la semana que viene.
+  const semana = lunesDe(sumarDias(hoy, 1));
   // Comidas y cenas fuera de casa («Organiza tu semana»): ni se proponen ni se cuentan.
   const { data: fueraFilas } = await admin.from('fuera_casa').select('fecha, tipo_comida').eq('user_id', user.id).gte('fecha', hoy);
   const fuera = new Set((fueraFilas ?? []).map((f: { fecha: string; tipo_comida: string }) => `${f.fecha}|${f.tipo_comida}`));

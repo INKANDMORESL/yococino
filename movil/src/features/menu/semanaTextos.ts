@@ -1,6 +1,6 @@
 // Textos de «Organiza tu semana»: ideas para aprovechar (pregunta y detalle) y recordatorios de hoy y mañana.
 import { cuandoTexto, type Propuesta } from './aprovechar';
-import { sumarDias } from './fechas';
+import { deISO, sumarDias } from './fechas';
 
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -38,3 +38,6 @@ export function recordatorio(p: Propuesta, hoy: string): string | null {
   }
   return null;
 }
+
+// Días que enseña «Tu semana»: 7 desde hoy; el domingo, hoy y la semana que viene entera (8).
+export const diasSemana = (hoy: string) => (deISO(hoy).getDay() === 0 ? 8 : 7);
