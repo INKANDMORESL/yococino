@@ -12,6 +12,8 @@ import { estacionDe, pegaConEstacion, temperaturaPlato } from './estacion.ts';
 import { llevaIngredienteDuro } from './coccion.ts';
 import { esDulce, LISTA_DULCES } from './dulces.ts';
 import { repararJSON } from './json.ts';
+import { lunesDe, proponerAprovechamientos } from './aprovechar.ts';
+import { costeRacion, gramosDe, presupuestoValido } from './precios.ts';
 import { avisosNutricion, embedDe, extraerUrl, normalizarUrl, plataformaDe, textoAvisos, urlPermitida } from './importar_reglas.ts';
 
 type Caso = [string, () => boolean];
@@ -43,6 +45,26 @@ export const CASOS: Caso[] = [
   ['gustos: «de vez en cuando» y «no tantas» son pocas veces', () => interpretarPreferencias('lentejas de vez en cuando').prefs.menos?.[0] === 'lentejas' && interpretarPreferencias('no tantas alubias').prefs.menos?.[0] === 'alubias'],
   ['gustos: «menos cantidad» o «al menos» no son un alimento', () => !interpretarPreferencias('comer menos cantidad').prefs.menos && !interpretarPreferencias('al menos fruta en el desayuno').prefs.menos],
   ['gustos: pocas veces = una cada 2 semanas', () => cercaDe('2026-12-20', ['2026-12-07']) && !cercaDe('2026-12-21', ['2026-12-07'])],
+  ['precios: 200 g a 10 €/kg son 2 €; 2 huevos de 60 g a 3 €/kg, 0,36 €', () =>
+    costeRacion([{ nombre: 'pollo', cantidad: 200, unidad: 'g' }, { nombre: 'huevo', cantidad: 2, unidad: 'ud' }, { nombre: 'sal', cantidad: null, unidad: 'al gusto' }], 1, (n) =>
+      n === 'pollo' ? { eur_kg: 10, g_ud: null } : n === 'huevo' ? { eur_kg: 3, g_ud: 60 } : undefined) === 2.36],
+  ['precios: una cucharada son 15 g y lo que va al gusto no cuenta', () => gramosDe(2, 'cda', null) === 30 && gramosDe(null, 'al gusto', null) === 0],
+  ['presupuesto: se queda entre 20 y 80 € y vacío es «me da igual»', () => presupuestoValido(5) === 20 && presupuestoValido(200) === 80 && presupuestoValido(null) === null && presupuestoValido(42) === 42],
+  ['aprovechar: el lunes de la semana', () => lunesDe('2026-12-17') === '2026-12-14' && lunesDe('2026-12-20') === '2026-12-14' && lunesDe('2026-12-14') === '2026-12-14'],
+  ['aprovechar: sofrito del jueves para el viernes y congelar para la semana siguiente', () => {
+    const so = [{ base: 'sofrito', paso: 0, ingredientes: ['cebolla'] }];
+    const p = proponerAprovechamientos(
+      [
+        { id: 1, fecha: '2026-12-17', tipo: 'almuerzo', receta: { id: 10, bases: so } },
+        { id: 3, fecha: '2026-12-18', tipo: 'almuerzo', receta: { id: 12, bases: so } },
+        { id: 4, fecha: '2026-12-15', tipo: 'cena', receta: { id: 13, bases: [], congelable: true } },
+        { id: 5, fecha: '2026-12-22', tipo: 'cena', receta: { id: 14, bases: [] } },
+        { id: 6, fecha: '2026-12-16', tipo: 'desayuno', receta: { id: 15, bases: so } },
+      ] as never,
+      '2026-12-14',
+    );
+    return p.length === 2 && p[0].base === 'sofrito' && p[0].origen === 1 && p[0].destino === 3 && p[1].tipo === 'congelar' && p[1].destino === 5;
+  }],
   ['IA: aprovecha un JSON con espacios de más al final', () => JSON.stringify(repararJSON('{"dias":[{"fecha":"x","comidas":[]}]}\n\n  \n')) === '{"dias":[{"fecha":"x","comidas":[]}]}'],
   ['IA: de un menú cortado se queda con lo completo', () => {
     const r = repararJSON('{"dias":[{"fecha":"a","comidas":[{"tipo_comida":"cena","receta_id":3}]},{"fecha":"b","comidas":[{"tipo_comida":"ce') as { dias: { comidas: unknown[] }[] } | null;

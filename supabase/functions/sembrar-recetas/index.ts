@@ -4,6 +4,8 @@
 // - airfryer: como enviar, con la lista de platos hechos en airfryer (_shared/airfryer.ts).
 // - especiales: recetas de los especiales de temporada en marcha o próximos (también automático, una vez al día).
 // - revisar_tiempos: corrige los tiempos de cocción de patatas, calabaza… en las recetas ya guardadas (por tandas).
+// - repasar: versión 1.2, por tandas y sola: precios de los ingredientes, coste por ración y, con el modelo barato,
+//   pasos para olla exprés, bases que se pueden aprovechar otro día y si el plato se congela.
 // - notas_airfryer: a las recetas de horno ya guardadas les añade cómo hacerlas en airfryer (llamada barata, por tandas).
 // - fotos: pone en marcha la cola de fotos (aligerar-fotos), que hace las que faltan de una en una.
 // - estado: recoge los lotes de recetas terminados y enseña cómo van.
@@ -19,10 +21,12 @@ import { crearLoteFotos, estadoLoteFotos, guardarOriginal, leerFotosDelLote, MOD
 import type { TipoComida } from '../_shared/nutricion.ts';
 import {
   cupoRecetas,
+  enParalelo,
   ESQUEMA_RECETA,
   ESQUEMA_RECETA_COMPLETA,
   guardarReceta,
   mensajeReceta,
+  MODELO_RECETA_SENCILLA,
   modeloReceta,
   NOMBRE_TIPO,
   problemaReceta,
@@ -38,6 +42,8 @@ import { AIRFRYER } from '../_shared/airfryer.ts';
 import { especialPorClave, especialesProximos, type Especial } from '../_shared/especiales.ts';
 import { avisosNutricion } from '../_shared/importar_reglas.ts';
 import { llevaIngredienteDuro, REGLA_COCCION } from '../_shared/coccion.ts';
+import { BASES, basesValidas } from '../_shared/aprovechar.ts';
+import { costeRacion, type Precio } from '../_shared/precios.ts';
 
 const MODELO_IDEAS = Deno.env.get('MODELO_MENU') || 'claude-haiku-5-5';
 const MAX_POR_LOTE = 100;
@@ -494,6 +500,220 @@ Si no queda bien (masas que suben mucho, bandejas grandes, líquidos, gratinados
   return { revisadas: recetas.length, adaptadas, aviso: `${recetas.length} recetas de horno revisadas para airfryer (${adaptadas} se pueden hacer en airfryer).` };
 }
 
+// ---------- Versión 1.2: repaso del recetario ----------
+const PRECIOS_POR_TANDA = 60;
+const REPASO_POR_TANDA = 6;
+const COSTES_POR_TANDA = 300;
+
+// Todos los nombres de ingredientes (normalizados) de las recetas, leídos de 1.000 en 1.000.
+async function nombresIngredientes(admin: Cliente): Promise<Map<string, string>> {
+  const nombres = new Map<string, string>();
+  for (let desde = 0; desde < 100_000; desde += 1000) {
+    const { data, error } = await admin.from('ingredientes').select('nombre').order('id').range(desde, desde + 999);
+    if (error) throw error;
+    for (const f of data ?? []) {
+      const n = normalizar(f.nombre);
+      if (n && !nombres.has(n)) nombres.set(n, f.nombre);
+    }
+    if ((data ?? []).length < 1000) break;
+  }
+  return nombres;
+}
+
+async function preciosGuardados(admin: Cliente): Promise<Map<string, Precio>> {
+  const precios = new Map<string, Precio>();
+  for (let desde = 0; desde < 100_000; desde += 1000) {
+    const { data, error } = await admin.from('precios_ingredientes').select('nombre_norm, eur_kg, g_ud').range(desde, desde + 999);
+    if (error) throw error;
+    for (const p of data ?? []) precios.set(p.nombre_norm, { eur_kg: p.eur_kg === null ? null : Number(p.eur_kg), g_ud: p.g_ud === null ? null : Number(p.g_ud) });
+    if ((data ?? []).length < 1000) break;
+  }
+  return precios;
+}
+
+// Precio medio de los ingredientes que aún no lo tienen (modelo barato, de 60 en 60).
+async function ponerPrecios(admin: Cliente) {
+  const [nombres, precios] = await Promise.all([nombresIngredientes(admin), preciosGuardados(admin)]);
+  const faltan = [...nombres.entries()].filter(([n]) => !precios.has(n));
+  if (!faltan.length) return { puestos: 0, quedan: 0 };
+  const tanda = faltan.slice(0, PRECIOS_POR_TANDA);
+  const r = await pedirJSON<{ precios: { n: number; eur_kg: number; g_ud: number }[] }>({
+    modelo: MODELO_RECETA_SENCILLA,
+    sistema: `Conoces bien los precios de los supermercados de España (Mercadona, Carrefour, Lidl, Dia…) a finales de 2026.
+Para cada ingrediente da su precio medio normal (marca blanca o producto corriente, no gourmet ni ecológico):
+- eur_kg: euros por kilo (por litro si es un líquido). Si se vende en lata o bote, el precio por kilo del contenido.
+- g_ud: cuánto pesa una unidad típica en gramos (un huevo 60, un limón 120, un diente de ajo 5, una cebolla 150); 0 si no se compra por unidades.
+El agua del grifo vale 0. Sé realista y no redondees a lo alto.`,
+    mensaje: tanda.map(([, nombre], i) => `${i + 1}. ${nombre}`).join('\n'),
+    esquema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['precios'],
+      properties: {
+        precios: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['n', 'eur_kg', 'g_ud'],
+            properties: { n: { type: 'integer' }, eur_kg: { type: 'number' }, g_ud: { type: 'number' } },
+          },
+        },
+      },
+    },
+    maxTokens: 4000,
+  });
+  const porNumero = new Map((r.precios ?? []).map((p) => [Number(p.n), p]));
+  // Los que la IA no conteste quedan con precio vacío (cuentan como 0) para no preguntar siempre lo mismo.
+  const filas = tanda.map(([norm, nombre], i) => {
+    const p = porNumero.get(i + 1);
+    const eur = p && Number.isFinite(p.eur_kg) && p.eur_kg >= 0 && p.eur_kg < 500 ? Math.round(p.eur_kg * 100) / 100 : null;
+    const gUd = p && Number.isFinite(p.g_ud) && p.g_ud > 0 && p.g_ud < 5000 ? Math.round(p.g_ud * 10) / 10 : null;
+    return { nombre_norm: norm, nombre, eur_kg: eur, g_ud: gUd, actualizado_at: new Date().toISOString() };
+  });
+  const { error } = await admin.from('precios_ingredientes').upsert(filas, { onConflict: 'nombre_norm' });
+  if (error) throw error;
+  return { puestos: filas.length, quedan: faltan.length - filas.length };
+}
+
+// Coste por ración de las recetas que aún no lo tienen (cuando ya hay precio de todo).
+async function calcularCostes(admin: Cliente) {
+  const { data, error } = await admin
+    .from('recetas')
+    .select('id, raciones, ingredientes(nombre, cantidad, unidad)')
+    .is('coste_at', null)
+    .order('id')
+    .limit(COSTES_POR_TANDA);
+  if (error) throw error;
+  const recetas = (data ?? []) as { id: number; raciones: number | null; ingredientes: { nombre: string; cantidad: number | null; unidad: string | null }[] }[];
+  if (!recetas.length) return { calculadas: 0, quedan: 0 };
+  const precios = await preciosGuardados(admin);
+  const ahora = new Date().toISOString();
+  await enParalelo(recetas, 10, async (x) => {
+    const coste = costeRacion(x.ingredientes ?? [], x.raciones, (n) => precios.get(normalizar(n)));
+    await admin.from('recetas').update({ coste_racion: coste, coste_at: ahora }).eq('id', x.id);
+  });
+  return { calculadas: recetas.length, quedan: recetas.length === COSTES_POR_TANDA ? 1 : 0 };
+}
+
+const LISTA_BASES = Object.entries(BASES)
+  .map(([clave, b]) => `${clave} (${b.nombre})`)
+  .join(', ');
+
+// Olla exprés, bases para aprovechar y congelar (modelo barato, de 6 en 6).
+async function repasarRecetas(admin: Cliente) {
+  const { data, error } = await admin
+    .from('recetas')
+    .select('id, nombre, tipo_comida, pasos, ingredientes(nombre, cantidad, unidad)')
+    .is('revision_12_at', null)
+    .order('id')
+    .limit(REPASO_POR_TANDA);
+  if (error) throw error;
+  const recetas = (data ?? []) as { id: number; nombre: string; tipo_comida: string; pasos: string[]; ingredientes: { nombre: string; cantidad: number | null; unidad: string | null }[] }[];
+  if (!recetas.length) return { repasadas: 0, olla: 0, quedan: 0 };
+  const r = await pedirJSON<{ recetas: { id: number; olla: string[]; bases: { base: string; paso: number; ingredientes: string[] }[]; congelable: boolean; meses: number }[] }>({
+    modelo: MODELO_RECETA_SENCILLA,
+    sistema: `Eres cocinero de cocina casera española. Para cada receta devuelve:
+
+1. "olla": los pasos de la receta para hacerla en OLLA EXPRÉS doméstica (olla rápida de presión), SOLO si de verdad ahorra mucho tiempo: legumbres, guisos y estofados, carnes que necesitan cocción larga, caldos, cremas y potajes, arroces caldosos. Si no tiene sentido (plancha, horno, fritos, salteados, ensaladas, pasta, pescado a la plancha, recetas de menos de 25 minutos de fuego), devuelve una lista vacía.
+   Si se adapta, escribe TODOS los pasos completos, en el mismo orden y con los mismos ingredientes y cantidades (no añadas ni quites ingredientes):
+   - los pasos previos igual (sofrito, dorar…), ya en la olla abierta;
+   - el paso de la olla con: cuánto líquido (en ml, el justo, nunca por encima de la marca de 2/3; con legumbres, como mucho la mitad), "Cierra la olla y, cuando suba la válvula, baja el fuego a medio y cuenta N minutos", y cómo abrirla ("deja que baje la presión sola, unos 10 minutos" o "despresuriza con cuidado según tu olla");
+   - escribe siempre los tiempos como "N minutos" para que la app ponga el temporizador;
+   - un último consejo breve: "Los tiempos son para una olla exprés normal; si la tuya es súper rápida, revisa sus instrucciones."
+   - tiempos orientativos con presión: garbanzos remojados 15-20 min, lentejas 8-10, alubias remojadas 15-20, ternera para guisar 20-25, pollo troceado 8-10, cerdo 15-20, cordero 20, patata en trozos 5-6, caldo 25-30, cremas de verdura 5-8.
+2. "bases": preparaciones de la receta que se pueden hacer en más cantidad y guardar en la nevera para otro plato: ${LISTA_BASES}. Solo si la receta las prepara de verdad en un paso. Para cada una: "base" (la clave), "paso" (número del paso donde se prepara, empezando en 0) e "ingredientes" (los nombres exactos de la lista que se usan en esa base). Si no hay, lista vacía.
+3. "congelable": true si el plato terminado se congela bien y queda igual al descongelar (guisos, legumbres, albóndigas, cremas, salsas, carnes en salsa, croquetas sin freír); false si no (ensaladas, fritos, pasta y arroz cocidos, patata cocida, huevo, verdura cruda, pescado a la plancha, tortillas). "meses": cuántos meses aguanta congelado (1-3), 0 si no.`,
+    mensaje: recetas
+      .map(
+        (x) =>
+          `id ${x.id} · ${x.nombre} (${x.tipo_comida})\nIngredientes: ${(x.ingredientes ?? [])
+            .map((i) => `${i.nombre}${i.cantidad ? ` ${i.cantidad} ${i.unidad ?? ''}` : ''}`)
+            .join('; ')}\nPasos:\n${(x.pasos ?? []).map((p, i) => `${i}. ${p}`).join('\n')}`,
+      )
+      .join('\n\n'),
+    esquema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['recetas'],
+      properties: {
+        recetas: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'olla', 'bases', 'congelable', 'meses'],
+            properties: {
+              id: { type: 'integer' },
+              olla: { type: 'array', items: { type: 'string' } },
+              bases: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['base', 'paso', 'ingredientes'],
+                  properties: { base: { type: 'string', enum: Object.keys(BASES) }, paso: { type: 'integer' }, ingredientes: { type: 'array', items: { type: 'string' } } },
+                },
+              },
+              congelable: { type: 'boolean' },
+              meses: { type: 'integer' },
+            },
+          },
+        },
+      },
+    },
+    maxTokens: 10000,
+    aprovecharCortada: true,
+  });
+  const porId = new Map((r.recetas ?? []).map((x) => [Number(x.id), x]));
+  let olla = 0;
+  const ahora = new Date().toISOString();
+  for (const x of recetas) {
+    const v = porId.get(x.id);
+    // Sin respuesta para esta receta: se deja sin revisar y se pregunta en otra tanda (como mucho una vez más).
+    if (!v) continue;
+    const pasosOlla = (v.olla ?? []).map((p) => texto(p, 600)).filter(Boolean).slice(0, 15);
+    if (pasosOlla.length) olla++;
+    const nombres = new Set((x.ingredientes ?? []).map((i) => normalizar(i.nombre)));
+    const bases = basesValidas(v.bases)
+      .filter((b) => b.paso < (x.pasos ?? []).length)
+      .map((b) => ({ ...b, ingredientes: b.ingredientes.filter((n) => nombres.has(normalizar(n))) }))
+      .filter((b) => b.ingredientes.length > 0);
+    await admin
+      .from('recetas')
+      .update({
+        pasos_olla: pasosOlla.length >= 2 ? pasosOlla : null,
+        bases,
+        congelable: v.congelable === true,
+        meses_congelado: v.congelable ? Math.min(3, Math.max(1, Number(v.meses) || 2)) : null,
+        revision_12_at: ahora,
+      })
+      .eq('id', x.id);
+  }
+  // Si la IA se dejó alguna, se marca como revisada sin datos para no atascar la cola.
+  const sinRespuesta = recetas.filter((x) => !porId.has(x.id)).map((x) => x.id);
+  if (sinRespuesta.length === recetas.length) {
+    await admin.from('recetas').update({ revision_12_at: ahora }).in('id', sinRespuesta);
+  }
+  return { repasadas: recetas.length, olla, quedan: recetas.length === REPASO_POR_TANDA ? 1 : 0 };
+}
+
+// Una tanda de cada cosa; si queda algo, se vuelve a llamar sola.
+async function repasar(admin: Cliente) {
+  const precios = await ponerPrecios(admin);
+  // Los costes se calculan cuando ya hay precio de todo (si no, saldrían bajos).
+  const costes = precios.quedan ? { calculadas: 0, quedan: 1 } : await calcularCostes(admin);
+  const repaso = await repasarRecetas(admin);
+  const sigue = precios.quedan > 0 || costes.quedan > 0 || repaso.quedan > 0;
+  if (sigue) seguirRecogiendo(admin, 'repasar');
+  return {
+    precios,
+    costes,
+    repaso,
+    aviso: sigue ? 'Repasando el recetario (precios, olla exprés, aprovechar y congelar)…' : 'Recetario repasado: precios, olla exprés, aprovechar y congelar al día.',
+  };
+}
+
 // Recetas ya guardadas con patata, calabaza, boniato…: se revisan los pasos para que los tiempos de cocción
 // sean reales (quedaban duras). De 6 en 6 con el modelo barato; se sigue sola hasta acabar.
 const TIEMPOS_POR_TANDA = 6;
@@ -620,6 +840,20 @@ async function estado(admin: Cliente) {
   } catch (e) {
     errores.push(mensajeTecnico(e));
   }
+  // Versión 1.2: recetas nuevas sin repasar (olla, aprovechar, congelar) o sin coste. Si no hay un repaso en marcha
+  // (nada repasado en los últimos 5 minutos), se arranca uno; luego sigue solo.
+  try {
+    const hace5 = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    const [{ count: sinRepasar }, { count: sinCoste }, { count: recientes }, { count: preciosRecientes }] = await Promise.all([
+      admin.from('recetas').select('id', { count: 'exact', head: true }).is('revision_12_at', null),
+      admin.from('recetas').select('id', { count: 'exact', head: true }).is('coste_at', null),
+      admin.from('recetas').select('id', { count: 'exact', head: true }).gt('revision_12_at', hace5),
+      admin.from('precios_ingredientes').select('nombre_norm', { count: 'exact', head: true }).gt('actualizado_at', hace5),
+    ]);
+    if (((sinRepasar ?? 0) > 0 || (sinCoste ?? 0) > 0) && !(recientes ?? 0) && !(preciosRecientes ?? 0)) seguirRecogiendo(admin, 'repasar');
+  } catch (e) {
+    errores.push(mensajeTecnico(e));
+  }
   // Las recetas nuevas del recetario van a un lote de fotos (mitad de precio).
   if (fotosNuevas) {
     try {
@@ -685,6 +919,7 @@ async function sembrar(req: Request): Promise<Response> {
   if (cuerpo.accion === 'ternera') return responder({ ok: true, ...(await enviarRecetas(admin, MAX_POR_LOTE, 'ternera')), lotes: [], cupo: await cupoRecetas(admin) });
   if (cuerpo.accion === 'dulces') return responder({ ok: true, ...(await enviarRecetas(admin, MAX_POR_LOTE, 'dulces')), lotes: [], cupo: await cupoRecetas(admin) });
   if (cuerpo.accion === 'airfryer') return responder({ ok: true, ...(await enviarRecetas(admin, MAX_POR_LOTE, 'airfryer')), lotes: [], cupo: await cupoRecetas(admin) });
+  if (cuerpo.accion === 'repasar') return responder({ ok: true, ...(await repasar(admin)), lotes: [], cupo: await cupoRecetas(admin) });
   if (cuerpo.accion === 'revisar_tiempos') return responder({ ok: true, ...(await revisarTiempos(admin)), lotes: [], cupo: await cupoRecetas(admin) });
   if (cuerpo.accion === 'notas_airfryer') return responder({ ok: true, ...(await notasAirfryer(admin)), lotes: [], cupo: await cupoRecetas(admin) });
   if (cuerpo.accion === 'fotos') return responder({ ok: true, ...(await enviarFotos(admin, Number(cuerpo.cantidad))), ...(await estado(admin)) });
