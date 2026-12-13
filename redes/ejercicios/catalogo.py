@@ -145,7 +145,7 @@ EJERCICIOS = [
         pasos=['De pie, apoyando las manos en el respaldo de una silla.', 'Sube los talones y quédate de puntillas un momento.', 'Bájalos despacio.'],
         consejo='Ayuda al equilibrio y a la circulación de las piernas.',
         accesorio='silla_apoyo',
-        claves=[(pie(hc=62, hl=62, cc=25, cl=25), 0.0, 0.3, 'Manos en la silla'), (pie(hc=62, hl=62, cc=25, cl=25, tc=-38, tl=-38), 0.9, 0.6, 'Sube de puntillas'), (pie(hc=62, hl=62, cc=25, cl=25), 0.9, 0.2, 'Baja despacio')],
+        claves=[(pie(hc=62, hl=62, cc=25, cl=25), 0.0, 0.3, 'Manos en la silla'), (pie(hc=52, hl=52, cc=20, cl=20, tc=42, tl=42), 0.9, 0.6, 'Sube de puntillas'), (pie(hc=62, hl=62, cc=25, cl=25), 0.9, 0.2, 'Baja despacio')],
     ),
     dict(
         id='plancha', nombre='Plancha', tipo='fuerza', vista='lado', lugares=['casa', 'gimnasio'], niveles=['medio', 'intenso'], impacto=False, edad_max=69,

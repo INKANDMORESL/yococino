@@ -57,6 +57,8 @@ def ancla_de(e):
     """El punto que no se mueve: un pie en los ejercicios de pie o en el suelo; la cadera al estar sentado o al caminar."""
     if e['vista'] == 'frente' or e.get('accesorio') in ('silla_sentado', 'caminar') or e['id'] == 'marcha-sitio':
         return 'cadera'
+    if e['id'] == 'talones':
+        return 'punta_l'  # las puntas no se mueven: sube el talón
     return 'tob_l'
 
 
