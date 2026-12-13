@@ -597,6 +597,9 @@ async function calcularCostes(admin: Cliente) {
   return { calculadas: recetas.length, quedan: recetas.length === COSTES_POR_TANDA ? 1 : 0 };
 }
 
+// Lo que no cuenta como base por sí solo (sal, aceite, especias…).
+const CONDIMENTOS = /^(sal|pimienta|aceite|agua|vinagre|perejil|oregano|comino|pimenton|laurel|tomillo|romero|especias?)( |$)/;
+
 const LISTA_BASES = Object.entries(BASES)
   .map(([clave, b]) => `${clave} (${b.nombre})`)
   .join(', ');
@@ -678,7 +681,7 @@ async function repasarRecetas(admin: Cliente) {
     const nombres = new Set((x.ingredientes ?? []).map((i) => normalizar(i.nombre)));
     const bases = basesValidas(v.bases)
       .filter((b) => b.paso < (x.pasos ?? []).length)
-      .map((b) => ({ ...b, ingredientes: b.ingredientes.filter((n) => nombres.has(normalizar(n))) }))
+      .map((b) => ({ ...b, ingredientes: b.ingredientes.filter((n) => nombres.has(normalizar(n)) && !CONDIMENTOS.test(normalizar(n))) }))
       .filter((b) => b.ingredientes.length > 0);
     await admin
       .from('recetas')
@@ -699,19 +702,26 @@ async function repasarRecetas(admin: Cliente) {
   return { repasadas: recetas.length, olla, quedan: recetas.length === REPASO_POR_TANDA ? 1 : 0 };
 }
 
-// Una tanda de cada cosa; si queda algo, se vuelve a llamar sola.
+// Una sola cosa por llamada (para no pasar del tiempo máximo del servidor); si queda algo, se vuelve a llamar sola.
+// Orden: precios de los ingredientes, coste de las recetas (cuando ya hay precio de todo) y repaso con IA.
 async function repasar(admin: Cliente) {
   const precios = await ponerPrecios(admin);
-  // Los costes se calculan cuando ya hay precio de todo (si no, saldrían bajos).
-  const costes = precios.quedan ? { calculadas: 0, quedan: 1 } : await calcularCostes(admin);
+  if (precios.quedan > 0) {
+    seguirRecogiendo(admin, 'repasar');
+    return { precios, aviso: `Poniendo precios a los ingredientes (quedan ${precios.quedan})…` };
+  }
+  const costes = await calcularCostes(admin);
+  if (costes.quedan > 0) {
+    seguirRecogiendo(admin, 'repasar');
+    return { costes, aviso: 'Calculando el coste de las recetas…' };
+  }
   const repaso = await repasarRecetas(admin);
-  const sigue = precios.quedan > 0 || costes.quedan > 0 || repaso.quedan > 0;
-  if (sigue) seguirRecogiendo(admin, 'repasar');
+  if (repaso.quedan > 0) seguirRecogiendo(admin, 'repasar');
   return {
     precios,
     costes,
     repaso,
-    aviso: sigue ? 'Repasando el recetario (precios, olla exprés, aprovechar y congelar)…' : 'Recetario repasado: precios, olla exprés, aprovechar y congelar al día.',
+    aviso: repaso.quedan ? 'Repasando el recetario (olla exprés, aprovechar y congelar)…' : 'Recetario repasado: precios, olla exprés, aprovechar y congelar al día.',
   };
 }
 
