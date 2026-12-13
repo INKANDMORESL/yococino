@@ -1,0 +1,122 @@
+[
+  {
+    "id": 208,
+    "nombre": "Arroz con pollo",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 1477,
+    "nombre": "Pollo salteado con judías verdes y almendras",
+    "tipo_comida": "cena"
+  },
+  {
+    "id": 1721,
+    "nombre": "Muslos de pollo al horno con garbanzos",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 780,
+    "nombre": "Ensalada de pasta integral con pollo y pera",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 1362,
+    "nombre": "Hamburguesa de cerdo magro con ensalada",
+    "tipo_comida": "cena"
+  },
+  {
+    "id": 977,
+    "nombre": "Pisto con pollo y patata",
+    "tipo_comida": "cena"
+  },
+  {
+    "id": 699,
+    "nombre": "Pollo al horno con calabacín y tomate",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 1760,
+    "nombre": "Pisto con huevo y pan integral",
+    "tipo_comida": "cena"
+  },
+  {
+    "id": 1353,
+    "nombre": "Pavo al horno con puerro y zanahoria",
+    "tipo_comida": "cena"
+  },
+  {
+    "id": 690,
+    "nombre": "Pavo con champiñones y arroz integral",
+    "tipo_comida": "cena"
+  },
+  {
+    "id": 1345,
+    "nombre": "Garbanzos salteados con pimiento y huevo",
+    "tipo_comida": "cena"
+  },
+  {
+    "id": 903,
+    "nombre": "Ternera en salsa de cebolla con arroz integral",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 1046,
+    "nombre": "Potaje de alubias rojas con col",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 894,
+    "nombre": "Ensalada de arroz integral con pollo y aguacate",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 1486,
+    "nombre": "Lentejas con espinacas y pimiento verde",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 58,
+    "nombre": "Pez espada a la plancha con ensalada de lombarda y manzana",
+    "tipo_comida": "cena"
+  },
+  {
+    "id": 1329,
+    "nombre": "Garbanzos salteados con gambas y pimiento",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 821,
+    "nombre": "Lentejas con arroz y verduras",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 797,
+    "nombre": "Pavo al curry con verduras",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 61,
+    "nombre": "Cocido ligero de garbanzos con repollo y zanahoria",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 1033,
+    "nombre": "Tortilla de pimiento rojo y cebolla",
+    "tipo_comida": "almuerzo"
+  },
+  {
+    "id": 68,
+    "nombre": "Sepia a la plancha con ensalada de rúcula, granada y nueces",
+    "tipo_comida": "cena"
+  },
+  {
+    "id": 823,
+    "nombre": "Tortilla de judías verdes y cebolla",
+    "tipo_comida": "cena"
+  },
+  {
+    "id": 59,
+    "nombre": "Sopa castellana ligera con huevo y ensalada de lechuga",
+    "tipo_comida": "cena"
+  }
+]
