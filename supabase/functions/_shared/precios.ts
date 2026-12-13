@@ -54,3 +54,6 @@ export const presupuestoValido = (v: unknown): number | null => {
   const n = Number(v);
   return v === null || v === undefined || v === '' || !Number.isFinite(n) ? null : Math.min(PRESUPUESTO_MAX, Math.max(PRESUPUESTO_MIN, Math.round(n)));
 };
+
+// Coste típico de una ración cuando aún no se sabe el de la receta.
+export const COSTE_TIPICO: Record<string, number> = { desayuno: 0.8, media_manana: 0.5, almuerzo: 2.5, merienda: 0.6, cena: 2.2, otro: 1.5 };

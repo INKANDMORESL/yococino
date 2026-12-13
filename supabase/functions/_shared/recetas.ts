@@ -58,6 +58,9 @@ export interface RecetaGuardada {
   ingredientes: { nombre: string; nota: string | null }[];
   aparatos?: string[] | null;
   nota_airfryer?: string | null;
+  coste_racion?: number | null; // € por ración (aproximado)
+  bases?: unknown; // bases que se pueden aprovechar otro día (ver aprovechar.ts)
+  congelable?: boolean | null;
 }
 
 export interface RecetaIA {
@@ -76,7 +79,7 @@ export interface RecetaIA {
   nota_airfryer?: string;
 }
 
-export const COLUMNAS_RECETA = 'id, nombre, tipo_comida, kcal, alergenos, aparatos, nota_airfryer, ingredientes(nombre, nota)';
+export const COLUMNAS_RECETA = 'id, nombre, tipo_comida, kcal, alergenos, aparatos, nota_airfryer, coste_racion, bases, congelable, ingredientes(nombre, nota)';
 
 export const ESQUEMA_RECETA = {
   type: 'object',

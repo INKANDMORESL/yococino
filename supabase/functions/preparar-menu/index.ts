@@ -34,6 +34,7 @@ import { estacionDe, pegaConEstacion, reglaEstacion, temperaturaPlato } from '..
 import { normalizar } from '../_shared/texto.ts';
 import { seHaceEnAirfryer } from '../_shared/aparatos.ts';
 import { compartenPrincipal, principalesDe } from '../_shared/categorias.ts';
+import { COSTE_TIPICO, presupuestoValido } from '../_shared/precios.ts';
 import { cercaDe, DIAS_ENTRE_MENOS, encajaPreferencia, NOMBRE_TOMA, type Preferencias } from '../_shared/preferencias.ts';
 
 // Planificar es sencillo y se hace a diario: modelo barato (ver costes.ts). Las recetas nuevas usan MODELO_RECETA.
@@ -149,7 +150,7 @@ async function preparar(req: Request): Promise<Response> {
   const fin = sumarDias(hoy, VENTANA_MAX - 1);
   const { data: existentes, error: errorExist } = await admin
     .from('comidas')
-    .select('fecha, orden, receta_id, receta:recetas(nombre, ingredientes(nombre))')
+    .select('fecha, orden, receta_id, factor, receta:recetas(nombre, coste_racion, ingredientes(nombre))')
     .eq('user_id', user.id)
     .gte('fecha', sumarDias(hoy, -(DIAS_ENTRE_MENOS - 1)))
     .lte('fecha', fin);
@@ -158,7 +159,8 @@ async function preparar(req: Request): Promise<Response> {
     fecha: string;
     orden: number;
     receta_id: number | null;
-    receta: { nombre: string; ingredientes: { nombre: string }[] | null } | null;
+    factor: number | null;
+    receta: { nombre: string; coste_racion: number | null; ingredientes: { nombre: string }[] | null } | null;
   }[];
   // Comidas que ya tiene cada día. Un día con huecos (por ejemplo, porque se quitó un plato con un alimento
   // que no le gusta) solo se completa: lo demás no se toca, por si ya se ha hecho la compra.
@@ -190,7 +192,20 @@ async function preparar(req: Request): Promise<Response> {
 
   // 4. Pedir a la IA los platos de esos días.
   const numMes = mesDe(aPreparar[0]);
-  const catalogo = await cargarCatalogo(admin, tipos, nivel, restr, numMes, (perfil as { preferencias?: unknown }).preferencias ? 200 : 60, await recetasDenunciadas(admin, user.id));
+  // Presupuesto de comida de la persona (€ por semana; null = le da igual): cada día, como mucho la séptima parte.
+  const dineroSemana = presupuestoValido((perfil as { presupuesto_semana?: unknown }).presupuesto_semana);
+  const dineroDia = dineroSemana ? dineroSemana / 7 : null;
+  const catalogo = await cargarCatalogo(
+    admin,
+    tipos,
+    nivel,
+    restr,
+    numMes,
+    (perfil as { preferencias?: unknown }).preferencias || dineroSemana ? 200 : 60,
+    await recetasDenunciadas(admin, user.id),
+  );
+  const costeDe = (r: { tipo_comida: string; coste_racion?: number | null }) =>
+    r.coste_racion !== null && r.coste_racion !== undefined ? Number(r.coste_racion) : (COSTE_TIPICO[r.tipo_comida] ?? 1.5);
   // Platos nuevos: solo si quedan en el cupo global del mes y pocos por llamada; lo normal es reutilizar.
   const quedanNuevas = modo === 'completo' ? (await cupoRecetas(admin)).quedan : 0;
   const pocasDeAlgunTipo = tipos.some((t) => catalogo.filter((r) => r.tipo_comida === t).length < 12);
@@ -243,6 +258,11 @@ async function preparar(req: Request): Promise<Response> {
     return !ya || !compartenPrincipal(principalesDe(r), ya);
   };
   const lineasPrefs = [
+    ...(dineroDia
+      ? [
+          `presupuesto ajustado: unos ${dineroDia.toFixed(2).replace('.', ',')} € al día por persona (el precio por ración va en el catálogo). Prioriza platos económicos (legumbres, huevos, pollo, cerdo magro, pescados asequibles, verdura de temporada); marisco y pescados caros, muy de vez en cuando`,
+        ]
+      : []),
     ...(menos.length ? [`pocas veces, como mucho un plato cada 2 semanas en total, con: ${menos.join(', ')} (marcados «poco»; si ya hay uno en las 2 semanas de alrededor, no pongas ninguno)`] : []),
     ...tipos.filter((t) => prefTipo(t).length).map((t) => `${NOMBRE_TOMA[t]}: casi siempre con ${prefTipo(t).join(', ')} (marcados «le gusta»)`),
     ...(prefGeneral.length ? [`en general, más platos con ${prefGeneral.join(', ')}, sin dejar de variar`] : []),
@@ -291,7 +311,7 @@ ${
     ? catalogoIA
         .map(
           (r) =>
-            `${r.id} · ${r.tipo_comida} · ${r.nombre}${menos.some((m) => encajaPreferencia(r, [m])) ? ' · poco' : encajaTipo(r) || encajaGeneral(r) ? ' · le gusta' : ''}${conAirfryer && seHaceEnAirfryer(r.aparatos, r.nota_airfryer) ? ' · airfryer' : ''}${marcaEpoca(r)}`,
+            `${r.id} · ${r.tipo_comida} · ${r.nombre}${menos.some((m) => encajaPreferencia(r, [m])) ? ' · poco' : encajaTipo(r) || encajaGeneral(r) ? ' · le gusta' : ''}${conAirfryer && seHaceEnAirfryer(r.aparatos, r.nota_airfryer) ? ' · airfryer' : ''}${dineroDia && r.coste_racion ? ` · ${Number(r.coste_racion).toFixed(2)} €` : ''}${marcaEpoca(r)}`,
         )
         .join('\n')
     : '(vacío: propón platos nuevos)';
@@ -394,9 +414,25 @@ ${lineasCatalogo}`;
   // 6. Guardar los días completos. Un día con alguna comida sin receta apta no se guarda y se reintenta después.
   const filas: Record<string, unknown>[] = [];
   const creados: string[] = [];
+  // Lo que ya cuesta cada día (comidas que ya estaban), para el presupuesto.
+  const costeYa = new Map<string, number>();
+  for (const e of filasExistentes) {
+    if (!e.receta || e.fecha < hoy) continue;
+    const t = comidas[e.orden]?.tipo ?? 'otro';
+    costeYa.set(e.fecha, (costeYa.get(e.fecha) ?? 0) + costeDe({ tipo_comida: t, coste_racion: e.receta.coste_racion }) * Number(e.factor ?? 1));
+  }
+  // Otra receta del mismo tipo bastante más barata que quepa ese día (entre las más baratas, al azar para variar).
+  const masBarata = (tipo: TipoComida, fecha: string, coste: number): RecetaGuardada | null => {
+    const candidatas = catalogo
+      .filter((r) => r.tipo_comida === tipo && !usadas.has(r.id) && costeDe(r) < coste * 0.85 && cabeEnMenos(r, fecha) && cabeEnDia(r, fecha))
+      .sort((a, b) => Number(fueraDeEpoca(a)) - Number(fueraDeEpoca(b)) || costeDe(a) - costeDe(b))
+      .slice(0, 6);
+    return candidatas.length ? candidatas[Math.floor(Math.random() * candidatas.length)] : null;
+  };
+
   for (const fecha of aPreparar) {
     const porTipo = plan.get(fecha) ?? new Map<TipoComida, { recetaId?: number; clave?: string }>();
-    const filasDia: Record<string, unknown>[] = [];
+    const elegidas: { orden: number; tipo: TipoComida; parte: number; receta: RecetaGuardada }[] = [];
     const huecos = huecosDe(fecha);
     for (const [orden, { tipo, parte }] of comidas.entries()) {
       if (!huecos.includes(orden)) continue;
@@ -409,14 +445,36 @@ ${lineasCatalogo}`;
       usadas.add(receta.id);
       apuntarMenos(receta, fecha);
       apuntarDia(receta, fecha);
-      const kcalReceta = receta.kcal ?? KCAL_RACION_ESTANDAR[tipo];
-      const factor = factorRacion(energia.kcal * parte, kcalReceta);
-      filasDia.push({ user_id: user.id, fecha, orden, tipo_comida: tipo, receta_id: receta.id, factor, kcal: Math.round(kcalReceta * factor) });
+      elegidas.push({ orden, tipo, parte, receta });
     }
-    if (filasDia.length === huecos.length) {
-      filas.push(...filasDia);
-      creados.push(fecha);
+    if (elegidas.length !== huecos.length) continue;
+    const factorDe = (e: (typeof elegidas)[number]) => factorRacion(energia.kcal * e.parte, e.receta.kcal ?? KCAL_RACION_ESTANDAR[e.tipo]);
+    // Presupuesto: si el día se pasa, se cambia el plato más caro por otro parecido más barato (sin IA), hasta que quepa.
+    if (dineroDia) {
+      for (let vuelta = 0; vuelta < 6; vuelta++) {
+        const total = (costeYa.get(fecha) ?? 0) + elegidas.reduce((s2, e) => s2 + costeDe(e.receta) * factorDe(e), 0);
+        if (total <= dineroDia) break;
+        const porCoste = [...elegidas].sort((a, b) => costeDe(b.receta) * factorDe(b) - costeDe(a.receta) * factorDe(a));
+        let cambiada = false;
+        for (const e of porCoste) {
+          const otra = masBarata(e.tipo, fecha, costeDe(e.receta));
+          if (!otra) continue;
+          usadas.add(otra.id);
+          e.receta = otra;
+          apuntarMenos(otra, fecha);
+          apuntarDia(otra, fecha);
+          cambiada = true;
+          break;
+        }
+        if (!cambiada) break; // no hay nada más barato que quepa: se queda el menú más económico posible
+      }
     }
+    for (const e of elegidas) {
+      const kcalReceta = e.receta.kcal ?? KCAL_RACION_ESTANDAR[e.tipo];
+      const factor = factorDe(e);
+      filas.push({ user_id: user.id, fecha, orden: e.orden, tipo_comida: e.tipo, receta_id: e.receta.id, factor, kcal: Math.round(kcalReceta * factor) });
+    }
+    creados.push(fecha);
   }
 
   if (filas.length) {
