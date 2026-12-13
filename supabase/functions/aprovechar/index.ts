@@ -69,7 +69,15 @@ async function aprovechar(req: Request): Promise<Response> {
       .lte('fecha', sumarDias(semana, 15))
       .eq('hecha', false);
     if (error) throw error;
-    const filas = ((data ?? []) as unknown as FilaComida[]).filter((c) => c.receta && !estaFuera(c));
+    // Las comidas que ya están en un aprovechamiento (aceptado o por contestar), por ejemplo la cena que se
+    // congeló la semana pasada, no se vuelven a proponer.
+    const { data: ocupadas } = await admin
+      .from('aprovechamientos')
+      .select('origen_comida_id, destino_comida_id')
+      .eq('user_id', user.id)
+      .in('estado', ['si', 'pendiente']);
+    const yaUsadas = new Set((ocupadas ?? []).flatMap((a: { origen_comida_id: number; destino_comida_id: number }) => [a.origen_comida_id, a.destino_comida_id]));
+    const filas = ((data ?? []) as unknown as FilaComida[]).filter((c) => c.receta && !estaFuera(c) && !yaUsadas.has(c.id));
     const delDia = new Map<string, FilaComida[]>();
     for (const c of filas) delDia.set(c.fecha, [...(delDia.get(c.fecha) ?? []), c]);
     const recetaPorId = new Map(filas.map((c) => [c.receta!.id, c.receta!]));

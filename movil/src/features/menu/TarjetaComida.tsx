@@ -48,7 +48,7 @@ export function TarjetaComida({
           {detalles ? <Text style={s.detalles}>{detalles}</Text> : null}
         </View>
       </Pressable>
-      {onCambiar && !comida.hecha ? (
+      {onCambiar && !comida.hecha && !comida.aprovechada ? (
         <Pressable
           onPress={onCambiar}
           disabled={cambiando}

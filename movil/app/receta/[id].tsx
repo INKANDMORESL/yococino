@@ -521,14 +521,14 @@ function FichaReceta() {
                 );
               })}
             </View>
-            <CambiarIngrediente
+            {aprovechados.length ? null : <CambiarIngrediente
               recetaId={receta.id}
               ingredientes={receta.ingredientes}
               comidaId={comida && comida.fecha >= hoyISO() ? comida.id : null}
               listo={(nueva) =>
                 router.replace({ pathname: '/receta/[id]', params: comida ? { id: String(nueva), comida: String(comida.id) } : { id: String(nueva) } })
               }
-            />
+            />}
           </Aparecer>
 
           <Aparecer retraso={140}>
@@ -691,7 +691,11 @@ function FichaReceta() {
             <AsignarDia recetaId={receta.id} tipoReceta={receta.tipo_comida} />
           </View>
 
-          {comida && comida.fecha >= hoyISO() ? (
+          {comida && comida.fecha >= hoyISO() && aprovechados.length ? (
+            <Text style={[type.small, { marginTop: space.xl }]}>
+              Este plato forma parte de «Cocina una vez, come dos» (lo haces de más o ya lo tienes guardado), así que no se puede cambiar.
+            </Text>
+          ) : comida && comida.fecha >= hoyISO() ? (
             <View>
               <Text style={s.seccion}>¿No te apetece?</Text>
               <Text style={[type.small, { marginBottom: space.md }]}>Lo cambiamos por otro plato que encaje con tu plan y tus alergias.</Text>

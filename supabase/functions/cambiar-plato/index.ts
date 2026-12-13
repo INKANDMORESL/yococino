@@ -9,6 +9,7 @@ import { comidasDelDia, factorRacion, KCAL_RACION_ESTANDAR, type TipoComida } fr
 import { apuntarRecetaNueva, energiaDe, perfilSeguro, permitirExtra } from '../_shared/perfil.ts';
 import { planDe, respuestaSuscripcion } from '../_shared/plan.ts';
 import { cargarCatalogo, crearReceta, type Nivel, type RecetaGuardada } from '../_shared/recetas.ts';
+import { comidaAprovechada, MENSAJE_APROVECHADA } from '../_shared/aprovechar.ts';
 import { mesDe } from '../_shared/temporada.ts';
 
 const MAX_NUEVAS_DIA = 15;
@@ -33,6 +34,7 @@ async function cambiar(req: Request): Promise<Response> {
   if (errorComida) throw errorComida;
   if (!comida) return fallo(404, 'no_encontrada', 'No encontramos esa comida en tu menú.');
   if (comida.fecha < hoy) return fallo(400, 'pasado', 'Solo puedes cambiar comidas de hoy en adelante.');
+  if (await comidaAprovechada(admin, user.id, comida.id)) return fallo(409, 'aprovechada', MENSAJE_APROVECHADA);
   const tipo = comida.tipo_comida as TipoComida;
   if ((await planDe(admin, user.id)).estado === 'caducada') return respuestaSuscripcion();
 

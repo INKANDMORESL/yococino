@@ -11,6 +11,7 @@ import { planDe, respuestaSuscripcion } from '../_shared/plan.ts';
 import { mesDe } from '../_shared/temporada.ts';
 import { normalizar } from '../_shared/texto.ts';
 import { pedirJSON } from '../_shared/claude.ts';
+import { comidaAprovechada, MENSAJE_APROVECHADA } from '../_shared/aprovechar.ts';
 import { cobrarA } from '../_shared/costes.ts';
 
 const MAX_USOS_DIA = 15;
@@ -106,6 +107,7 @@ alternativas: 3 ingredientes comunes en España que sustituyan bien a «${origin
   if (cuerpo.comida_id) {
     const { data } = await admin.from('comidas').select('id, fecha, tipo_comida').eq('id', Number(cuerpo.comida_id)).eq('user_id', user.id).maybeSingle();
     if (data && data.fecha >= hoy) comida = data;
+    if (comida && (await comidaAprovechada(admin, user.id, comida.id))) return fallo(409, 'aprovechada', MENSAJE_APROVECHADA);
   }
 
   const tipo = receta.tipo_comida as TipoComida;

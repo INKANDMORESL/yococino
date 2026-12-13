@@ -4,6 +4,8 @@ import { router } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import type { Comida, Receta } from './tipos';
 import { cargarFuera, estaFuera } from './fuera';
+import { aprovechadosDe } from './aprovechar';
+import { hoyISO } from './fechas';
 
 export class ErrorMenu extends Error {
   readonly codigo: string;
@@ -25,7 +27,10 @@ export async function cargarComidas(desde: string, hasta: string): Promise<Comid
     .order('orden');
   if (error) throw new ErrorMenu('No hemos podido cargar tu menú.', 'carga');
   const fuera = await cargarFuera(desde, hasta).catch(() => new Set<string>());
-  return ((data ?? []) as unknown as Comida[]).map((c) => ({ ...c, fuera: estaFuera(fuera, c) }));
+  const lista = (data ?? []) as unknown as Comida[];
+  // Las que forman parte de «cocina una vez, come dos» no se pueden cambiar.
+  const aprov = await aprovechadosDe(lista.filter((c) => c.fecha >= hoyISO()).map((c) => c.id)).catch(() => new Map());
+  return lista.map((c) => ({ ...c, fuera: estaFuera(fuera, c), aprovechada: aprov.has(c.id) }));
 }
 
 export async function cargarReceta(id: number): Promise<Receta> {

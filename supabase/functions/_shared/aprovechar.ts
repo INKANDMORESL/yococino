@@ -112,3 +112,18 @@ export function proponerAprovechamientos(
   }
   return propuestas;
 }
+
+// ¿Esta comida forma parte de un «cocina una vez, come dos» aceptado? (entonces no se cambia el plato
+// ni sus ingredientes, para no romper el doble ni lo que se guardó o congeló).
+// deno-lint-ignore no-explicit-any
+export async function comidaAprovechada(admin: any, userId: string, comidaId: number): Promise<boolean> {
+  const { count } = await admin
+    .from('aprovechamientos')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('estado', 'si')
+    .or(`origen_comida_id.eq.${comidaId},destino_comida_id.eq.${comidaId}`);
+  return (count ?? 0) > 0;
+}
+
+export const MENSAJE_APROVECHADA = 'Este plato forma parte de «Cocina una vez, come dos» (lo haces de más o ya lo tienes guardado), así que no se puede cambiar.';

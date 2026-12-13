@@ -69,6 +69,7 @@ export interface Comida {
   kcal: number | null;
   hecha: boolean;
   fuera?: boolean; // «No como en casa» (Organiza tu semana)
+  aprovechada?: boolean; // en un «cocina una vez, come dos» aceptado: no se cambia
   cambios?: Record<string, string> | null; // ingredientes cambiados con «Equivalente» en la lista de la compra
   receta: { id: number; nombre: string; minutos: number | null; descripcion: string | null; imagen: string | null; imagen_mini?: string | null } | null;
 }

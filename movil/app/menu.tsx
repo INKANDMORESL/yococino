@@ -59,7 +59,7 @@ function FilaComida({
           </Text>
         </View>
       </Pressable>
-      {onCambiar && !comida.hecha ? (
+      {onCambiar && !comida.hecha && !comida.aprovechada ? (
         <Pressable onPress={onCambiar} disabled={cambiando} accessibilityRole="button" accessibilityLabel="Cambiar este plato" hitSlop={6} style={s.cambiar}>
           {cambiando ? <ActivityIndicator size="small" color={colors.olive} /> : <Text style={s.cambiarTexto}>⇄</Text>}
         </Pressable>
