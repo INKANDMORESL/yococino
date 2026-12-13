@@ -4,8 +4,17 @@ Versión 1.1.0 lanzada el 8/11/2026 (Android e iPhone) con todo lo que había aq
 alarma que suena con la app abierta, apartado de dulces y su buscador, aviso de las casillas en el registro,
 enlace de confirmación por la web, idioma español en iPhone, paquete de pantalla actualizado y versión para tablet (columna centrada; iPad activado).
 
-Pendiente para la siguiente versión:
-- (nada todavía)
+Versión 1.2.0 (preparada el 13/12/2026, pendiente de lanzar en las tiendas):
+- Cantidades de cada ingrediente debajo de cada paso de la receta.
+- Botón «Olla exprés» en las recetas (o partes) que se pueden hacer en olla, con sus pasos.
+- Presupuesto semanal por persona (barra deslizante, «Me da igual») en la encuesta y en Perfil; el menú lo respeta.
+- Precio aproximado por ración en las recetas, filtro «💰 Económicas» y coste aproximado de la lista de la compra.
+- «Cocina una vez, come dos»: al abrir la app, cada semana pregunta si aprovechar bases (sofrito, caldo…) o congelar la mitad; ajusta cantidades.
+- No se repite el ingrediente principal entre comida y cena del mismo día; «menos X» como mucho una vez cada 2 semanas.
+- Compartir recetas con foto.
+- Temporizador en grande en la pantalla de bloqueo del iPhone (Live Activity).
+- Avisos de cocina (como mucho 3 por semana, nunca seguidos) y aviso «te quedan 2 días de prueba». Se pueden apagar en Perfil.
+- Actividad física: días, lugar y nivel en la encuesta y en Perfil; plan semanal adaptado a la edad, ejercicios con animación y vídeo, retos y logros; tarjeta en Inicio y en Progreso.
 
 Al lanzarla:
 1. Subir "version" en movil/app.json (la tienda pide un número mayor).
