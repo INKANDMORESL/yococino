@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../lib/supabase';
 import { aprovechadosDe } from '../menu/aprovechar';
-import { cargarFuera, estaFuera } from '../menu/fuera';
+import { cargarFuera as cargarFueraDeCasa, estaFuera } from '../menu/fuera';
 import type { ComidaConIngredientes, Comensales } from './lista';
 
 export async function cargarIngredientes(desde: string, hasta: string): Promise<ComidaConIngredientes[]> {
@@ -13,7 +13,7 @@ export async function cargarIngredientes(desde: string, hasta: string): Promise<
     .order('fecha');
   if (error) throw new Error('No hemos podido cargar la lista de la compra.');
   // Lo que se come fuera de casa no se compra.
-  const fuera = await cargarFuera(desde, hasta).catch(() => new Set<string>());
+  const fuera = await cargarFueraDeCasa(desde, hasta).catch(() => new Set<string>());
   const comidas = ((data ?? []) as unknown as ComidaConIngredientes[]).filter((c) => !estaFuera(fuera, c));
   // Lo que se aprovecha (sofrito de más, platos congelados) cambia lo que hay que comprar.
   const aprovechados = await aprovechadosDe(comidas.map((c) => c.id).filter((x): x is number => !!x)).catch(() => new Map());
