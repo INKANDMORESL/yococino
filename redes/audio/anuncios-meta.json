@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "tipo": "voz",
+      "nombre": "anuncio-comida-leda",
+      "modelo": "gemini-3.8-flash-tts",
+      "voz": "Leda",
+      "texto": "# AUDIO PROFILE: Lucía\n## Friendly home cook from Madrid\n\n## THE SCENE: A bright kitchen in Madrid, Spain\nLucía is chatting with a close friend at home while cooking, relaxed and smiling.\n\n### DIRECTOR'S NOTES\nStyle: Natural, warm and conversational, like talking to a friend. Not an advert, not a radio presenter.\nAccent: Castilian Spanish exactly as spoken in Madrid, Spain (European Spanish, with the Spanish \"c\"/\"z\" sound). No Latin American accent at all.\nPacing: Flowing and continuous, one sentence straight into the next with only very short pauses.\n\n#### TRANSCRIPT\n[curious, warm] ¿Otra vez sin saber qué hacer de comer? [friendly] Yococino te prepara el menú de todo el mes, con recetas caseras y sanas, pensadas para ti. [warm] Cada receta viene paso a paso, con sus cantidades y su temporizador. [playful] ¿Hoy no te apetece? Cámbialo con un toque. [upbeat] Descarga Yococino y pruébalo gratis siete días."
+    },
+    {
+      "tipo": "voz",
+      "nombre": "anuncio-semana-leda",
+      "modelo": "gemini-3.8-flash-tts",
+      "voz": "Leda",
+      "texto": "# AUDIO PROFILE: Lucía\n## Friendly home cook from Madrid\n\n## THE SCENE: A bright kitchen in Madrid, Spain\nLucía is chatting with a close friend at home while cooking, relaxed and smiling.\n\n### DIRECTOR'S NOTES\nStyle: Natural, warm and conversational, like talking to a friend. Not an advert, not a radio presenter.\nAccent: Castilian Spanish exactly as spoken in Madrid, Spain (European Spanish, with the Spanish \"c\"/\"z\" sound). No Latin American accent at all.\nPacing: Flowing and continuous, one sentence straight into the next with only very short pauses.\n\n#### TRANSCRIPT\n[friendly] ¿Te cuesta organizar las comidas de la semana? [warm] Con Yococino ves toda tu semana de un vistazo. ¿El viernes comes fuera? Márcalo. [smiling] La lista de la compra se hace sola, solo con lo que vas a cocinar. [curious] Y si hoy cocinas de más, te sirve para mañana. [upbeat] Descarga Yococino y pruébalo gratis siete días."
+    }
+  ]
+}
