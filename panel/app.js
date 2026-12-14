@@ -147,7 +147,7 @@
       <div class="fila entre"><div><h1>Clientes</h1><p class="sub">${lista.length} ${lista.length === 1 ? 'cuenta' : 'cuentas'}${buscar ? ' encontradas' : ' (las 200 más recientes)'}.</p></div>
       <form id="f-buscar" class="fila"><input type="search" name="q" placeholder="Buscar por email" value="${esc(buscar)}"><button class="boton suave">Buscar</button></form></div>
       <table><thead><tr><th>Email</th><th>Nombre</th><th>Plan</th><th>Alta</th><th>Gasto IA (mes / año)</th><th>Último acceso</th></tr></thead><tbody>
-      ${lista.map((c) => `<tr class="clic" data-id="${esc(c.id)}"><td>${esc(c.email)}${c.admin ? ' <span class="etiqueta e-gris">admin</span>' : ''}</td><td>${esc(c.nombre || '—')}</td><td>${estado(c.estado)}${c.estado === 'prueba' ? `<div class="peq muted">hasta ${fecha(c.fin_prueba)}</div>` : ''}</td><td>${fecha(c.created_at)}</td><td>${euros(c.gasto_mes_eur)} / ${euros(c.gasto_ano_eur)}</td><td>${fecha(c.last_sign_in_at)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Sin resultados.</td></tr>'}
+      ${lista.map((c) => `<tr class="clic" data-id="${esc(c.id)}"><td>${esc(c.email)}${c.admin ? ' <span class="etiqueta e-gris">admin</span>' : ''}</td><td>${esc(c.nombre || '—')}</td><td>${estado(c.estado)}${c.estado === 'prueba' ? `<div class="peq muted">hasta ${fecha(c.fin_prueba)}</div>` : ''}</td><td>${fecha(c.created_at)}</td><td>${euros(c.gasto_mes_eur)} / ${euros(c.gasto_ano_eur)}</td><td>${fechaHora(c.last_sign_in_at)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Sin resultados.</td></tr>'}
       </tbody></table>`);
     document.getElementById('f-buscar').onsubmit = (ev) => {
       ev.preventDefault();
@@ -232,7 +232,7 @@
       <dl class="datos">
         <dt>Email</dt><dd>${esc(c.email)}</dd>
         <dt>Alta</dt><dd>${fecha(c.created_at)}</dd>
-        <dt>Último acceso</dt><dd>${fecha(c.last_sign_in_at)}</dd>
+        <dt>Último acceso</dt><dd>${fechaHora(c.last_sign_in_at)}</dd>
         <dt>Encuesta</dt><dd>${c.encuesta ? 'Hecha' : 'Pendiente'}</dd>
         <dt>Plan</dt><dd>${estado(c.estado)}</dd>
         <dt>Fin de la prueba</dt><dd>${fecha(c.fin_prueba)}</dd>

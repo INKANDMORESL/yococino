@@ -19,6 +19,14 @@ async function usuarios(admin: Cliente) {
     for (const u of data.users) lista.push({ id: u.id, email: u.email ?? '', created_at: u.created_at, last_sign_in_at: u.last_sign_in_at ?? null });
     if (data.users.length < 1000) break;
   }
+  // last_sign_in_at solo cambia al iniciar sesión; quien ya tiene la sesión abierta solo la renueva al abrir la
+  // app. El último acceso es lo más reciente de las dos cosas (función ultimos_accesos).
+  const { data: accesos } = await admin.rpc('ultimos_accesos');
+  const ultimo = new Map(((accesos ?? []) as { user_id: string; ultimo: string }[]).map((a) => [a.user_id, a.ultimo]));
+  for (const u of lista) {
+    const s = ultimo.get(u.id);
+    if (s && (!u.last_sign_in_at || Date.parse(s) > Date.parse(u.last_sign_in_at))) u.last_sign_in_at = new Date(s).toISOString();
+  }
   return lista;
 }
 
