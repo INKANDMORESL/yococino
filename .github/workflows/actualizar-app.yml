@@ -10,6 +10,10 @@ on:
         description: 'Qué cambia (para el registro)'
         required: false
         default: 'Mejoras'
+      plataforma:
+        description: 'android, ios o all'
+        required: false
+        default: 'all'
 
 jobs:
   actualizar:
@@ -40,5 +44,5 @@ jobs:
           npx --yes eas-cli@latest update:configure --platform all --non-interactive
       - name: Publicar la actualización
         run: |
-          npx --yes eas-cli@latest update --branch production --platform android --message "${{ inputs.nota }}" --non-interactive
+          npx --yes eas-cli@latest update --branch production --platform ${{ inputs.plataforma }} --message "${{ inputs.nota }}" --non-interactive
           echo "::notice title=App actualizada::Las personas con la app instalada la recibirán al abrirla."
