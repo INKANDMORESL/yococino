@@ -8,15 +8,20 @@ import { colors, radius, shadow, space } from '../../theme';
 import { aprovecharSemana, type Propuesta } from './aprovechar';
 import { sumarDias } from './fechas';
 import { fotoPequena } from './fotos';
+import { cargarHoras, comidaPasada, type Horas } from './pasada';
 import { diasDeLaSemana, recordatorio } from './semanaTextos';
 import type { Comida } from './tipos';
 
 export function OrganizaSemana({ comidas, hoy }: { comidas: Comida[]; hoy: string }) {
   const [propuestas, setPropuestas] = useState<Propuesta[]>([]);
   const [aceptadas, setAceptadas] = useState<Propuesta[]>([]);
+  const [horas, setHoras] = useState<Horas>({});
   useFocusEffect(
     useCallback(() => {
       let vivo = true;
+      cargarHoras()
+        .then((h) => vivo && setHoras(h))
+        .catch(() => {});
       aprovecharSemana()
         .then((r) => {
           if (!vivo) return;
@@ -31,7 +36,7 @@ export function OrganizaSemana({ comidas, hoy }: { comidas: Comida[]; hoy: strin
   );
 
   const dias = useMemo(() => diasDeLaSemana(hoy), [hoy]);
-  const principales = comidas.filter((c) => dias.includes(c.fecha) && c.fecha >= hoy && (c.tipo_comida === 'almuerzo' || c.tipo_comida === 'cena'));
+  const principales = comidas.filter((c) => dias.includes(c.fecha) && !comidaPasada(c, horas) && (c.tipo_comida === 'almuerzo' || c.tipo_comida === 'cena'));
   if (!principales.length) return null;
   const fuera = principales.filter((c) => c.fuera).length;
   const fotos = principales.filter((c) => !c.fuera && fotoPequena(c.receta)).slice(0, 4);

@@ -7,6 +7,7 @@
 import { BASES, lunesDe, proponerAprovechamientos, type ComidaPlan } from '../_shared/aprovechar.ts';
 import { compartenPrincipal, principalesDe } from '../_shared/categorias.ts';
 import { crearClientes, fallo, hoyEspana, responder, servir, sumarDias } from '../_shared/http.ts';
+import { ahoraEspana, tomaPasada } from '../_shared/pasada.ts';
 
 type FilaComida = {
   id: number;
@@ -82,8 +83,12 @@ async function aprovechar(req: Request): Promise<Response> {
   const { data: fueraFilas } = await admin.from('fuera_casa').select('fecha, tipo_comida').eq('user_id', user.id).gte('fecha', hoy);
   const fuera = new Set((fueraFilas ?? []).map((f: { fecha: string; tipo_comida: string }) => `${f.fecha}|${f.tipo_comida}`));
   const estaFuera = (c: { fecha: string; tipo_comida: string } | null) => !!c && fuera.has(`${c.fecha}|${c.tipo_comida}`);
-  const { data: perfil } = await admin.from('profiles').select('aprovechar').eq('id', user.id).maybeSingle();
+  const { data: perfil } = await admin.from('profiles').select('aprovechar, hora_comida, hora_cena').eq('id', user.id).maybeSingle();
   if (perfil?.aprovechar === false) return responder({ ok: true, propuestas: [] });
+  // Lo que ya ha pasado hoy (su hora + 1 h) no se propone ni se recuerda: ya no se puede cocinar de más.
+  const ahora = ahoraEspana();
+  const horas = { comida: perfil?.hora_comida as string | null, cena: perfil?.hora_cena as string | null };
+  const pasada = (c: { fecha: string; tipo_comida: string; hecha?: boolean | null } | null) => !!c && tomaPasada(c, ahora, horas);
   const { count } = await admin.from('aprovechamientos').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('semana', semana);
   if (!count) {
     const { data, error } = await admin
@@ -102,7 +107,7 @@ async function aprovechar(req: Request): Promise<Response> {
       .eq('user_id', user.id)
       .in('estado', ['si', 'pendiente']);
     const yaUsadas = new Set((ocupadas ?? []).flatMap((a: { origen_comida_id: number; destino_comida_id: number }) => [a.origen_comida_id, a.destino_comida_id]));
-    const filas = ((data ?? []) as unknown as FilaComida[]).filter((c) => c.receta && !estaFuera(c) && !yaUsadas.has(c.id));
+    const filas = ((data ?? []) as unknown as FilaComida[]).filter((c) => c.receta && !estaFuera(c) && !yaUsadas.has(c.id) && !pasada(c));
     const delDia = new Map<string, FilaComida[]>();
     for (const c of filas) delDia.set(c.fecha, [...(delDia.get(c.fecha) ?? []), c]);
     const recetaPorId = new Map(filas.map((c) => [c.receta!.id, c.receta!]));
@@ -148,9 +153,9 @@ async function aprovechar(req: Request): Promise<Response> {
     destino: { fecha: p.destino!.fecha, tipo: p.destino!.tipo_comida, receta: p.destino!.receta },
   });
   const validas = ((filasSemana ?? []) as unknown as Fila[]).filter(
-    (p) => p.origen?.receta && p.destino?.receta && p.destino.fecha >= hoy && !estaFuera(p.origen) && !estaFuera(p.destino),
+    (p) => p.origen?.receta && p.destino?.receta && !pasada(p.destino) && !estaFuera(p.origen) && !estaFuera(p.destino),
   );
-  const lista = validas.filter((p) => p.estado === 'pendiente' && p.origen!.fecha >= hoy).map(forma);
+  const lista = validas.filter((p) => p.estado === 'pendiente' && !pasada(p.origen)).map(forma);
   // Las aceptadas que aún no han pasado, para recordarlas en «Organiza tu semana».
   const aceptadas = validas.filter((p) => p.estado === 'si').map(forma);
   return responder({ ok: true, propuestas: lista, aceptadas });

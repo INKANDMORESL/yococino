@@ -4,10 +4,11 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { Boton } from '../../components';
 import { colors, radius, shadow, space } from '../../theme';
 import { hoyISO, sumarDias } from './fechas';
+import { HORA_TOMA } from './pasada';
 import { TIPOS, type Comida } from './tipos';
 
-// Hora orientativa de cada toma, en minutos desde medianoche.
-export const HORA_TOMA: Record<string, number> = { desayuno: 8 * 60, media_manana: 11 * 60, almuerzo: 14 * 60, merienda: 17 * 60 + 30, cena: 21 * 60 };
+// Hora orientativa de cada toma, en minutos desde medianoche (features/menu/pasada.ts).
+export { HORA_TOMA };
 const horaTexto = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
 
 // Igual que en Mi Dieta: la primera comida de hoy sin hacer que aún esté a tiempo; si no, la pendiente; si no, la primera de mañana.

@@ -222,3 +222,18 @@ if (denoGlobal) {
 
 
 
+
+// ---------- Comidas que ya han pasado ----------
+import { ahoraEspana, tomaPasada } from './pasada.ts';
+
+Deno.test('comida pasada: hoy, según la hora de la toma y la de la persona', () => {
+  const a = { hoy: '2026-12-14', minutos: 15 * 60 + 30 };
+  if (!tomaPasada({ fecha: '2026-12-14', tipo_comida: 'almuerzo' }, a)) throw new Error('a las 15:30 el almuerzo de las 14:00 ya pasó');
+  if (tomaPasada({ fecha: '2026-12-14', tipo_comida: 'almuerzo' }, a, { comida: '15:00' })) throw new Error('si come a las 15:00, a las 15:30 aún no');
+  if (tomaPasada({ fecha: '2026-12-14', tipo_comida: 'cena' }, a)) throw new Error('la cena aún no');
+  if (!tomaPasada({ fecha: '2026-12-14', tipo_comida: 'cena', hecha: true }, a)) throw new Error('hecha = pasada');
+  if (!tomaPasada({ fecha: '2026-12-13', tipo_comida: 'cena' }, a)) throw new Error('ayer = pasada');
+  if (tomaPasada({ fecha: '2026-12-15', tipo_comida: 'desayuno' }, a)) throw new Error('mañana no');
+  const e = ahoraEspana(new Date('2026-12-14T22:30:00Z'));
+  if (e.hoy !== '2026-12-14' || e.minutos !== 23 * 60 + 30) throw new Error(`hora de España mal: ${JSON.stringify(e)}`);
+});

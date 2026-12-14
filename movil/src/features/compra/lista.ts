@@ -23,6 +23,7 @@ export interface ComidaConIngredientes {
   id?: number;
   fecha?: string;
   tipo_comida?: string;
+  hecha?: boolean;
   factor: number;
   cambios?: Record<string, string> | null; // ingredientes cambiados con «Equivalente»: { merluza: 'rosada' }
   receta: {

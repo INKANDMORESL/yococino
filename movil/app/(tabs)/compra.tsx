@@ -1,4 +1,5 @@
-// Lista de la compra a partir del menú: hoy, próximos 3 días o próximos 7 días.
+// Lista de la compra a partir del menú: lo que queda de hoy, o los próximos 3 o 7 días a partir de mañana.
+// Lo que ya ha pasado hoy (su hora + 1 h) o está hecho no entra (features/menu/pasada.ts).
 // Con «Recetas de la lista» se eligen qué recetas del menú entran en la compra.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -16,9 +17,9 @@ import { useSubirAlTocarPestana } from '../../src/lib/subirArriba';
 import { Equivalente } from '../../src/features/compra/Equivalente';
 
 const RANGOS = [
-  { clave: 'hoy', texto: 'Hoy', dias: 1 },
-  { clave: '3d', texto: 'Próximos 3 días', dias: 3 },
-  { clave: 'semana', texto: 'Próximos 7 días', dias: 7 },
+  { clave: 'hoy', texto: 'Hoy', desde: 0, dias: 1 },
+  { clave: '3d', texto: 'Próximos 3 días', desde: 1, dias: 3 },
+  { clave: 'semana', texto: 'Próximos 7 días', desde: 1, dias: 7 },
 ] as const;
 
 const nombreDia = (iso: string) => {
@@ -60,7 +61,8 @@ export default function Compra() {
   const [equivalenteDe, setEquivalenteDe] = useState<string | null>(null);
   const [avisoCambio, setAvisoCambio] = useState<string | null>(null);
 
-  const dias = RANGOS.find((r) => r.clave === rango)?.dias ?? 3;
+  const elegido = RANGOS.find((r) => r.clave === rango) ?? RANGOS[1];
+  const { dias, desde } = elegido;
 
   // "Preparando tu lista…" solo la primera vez; después se actualiza sin vaciar la pantalla.
   const cargar = useCallback(async () => {
@@ -69,7 +71,7 @@ export default function Compra() {
     if (enMemoria) setComidas(enMemoria);
     try {
       const hoy = hoyISO();
-      const [lista, m, f] = await Promise.all([cargarIngredientes(hoy, sumarDias(hoy, dias - 1)), cargarMarcas(), cargarFuera()]);
+      const [lista, m, f] = await Promise.all([cargarIngredientes(sumarDias(hoy, desde), sumarDias(hoy, desde + dias - 1)), cargarMarcas(), cargarFuera()]);
       setFuera(guardarCache('compra:fuera', f));
       guardarCache(`compra:${rango}`, lista);
       guardarCache('compra:marcas', m);
@@ -85,7 +87,7 @@ export default function Compra() {
     } finally {
       setCargando(false);
     }
-  }, [dias, rango]);
+  }, [dias, desde, rango]);
 
   // Se carga un poco después de entrar para que el cambio de pestaña vaya fluido.
   useFocusEffect(
@@ -146,6 +148,11 @@ export default function Compra() {
             <Chip key={r.clave} texto={r.texto} elegido={rango === r.clave} onPress={() => setRango(r.clave)} />
           ))}
         </View>
+        <Text style={[type.small, { marginTop: -space.sm }]}>
+          {desde
+            ? `De mañana al ${deISO(sumarDias(hoyISO(), desde + dias - 1)).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' })}.`
+            : 'Lo que te queda por cocinar hoy.'}
+        </Text>
         {coste ? (
           <View style={s.coste}>
             <Text style={s.costeNumero}>≈ {coste} €</Text>
@@ -260,7 +267,9 @@ export default function Compra() {
         ) : articulos.length === 0 ? (
           <Tarjeta style={s.vacio}>
             <Text style={{ fontSize: 44 }}>🛒</Text>
-            <Text style={[type.body, { textAlign: 'center' }]}>Todavía no hay menú para estos días. Abre la pestaña Hoy para prepararlo.</Text>
+            <Text style={[type.body, { textAlign: 'center' }]}>
+              {rango === 'hoy' ? 'Por hoy ya no te queda nada por cocinar. Mira «Próximos 3 días» para lo de mañana en adelante.' : 'Todavía no hay menú para estos días. Abre la pestaña Hoy para prepararlo.'}
+            </Text>
           </Tarjeta>
         ) : (
           grupos.map((g, gi) => (
@@ -303,8 +312,8 @@ export default function Compra() {
                       {abierto ? (
                         <Equivalente
                           ingrediente={a.nombre}
-                          desde={hoyISO()}
-                          hasta={sumarDias(hoyISO(), dias - 1)}
+                          desde={sumarDias(hoyISO(), desde)}
+                          hasta={sumarDias(hoyISO(), desde + dias - 1)}
                           cerrar={() => setEquivalenteDe(null)}
                           listo={(n) => {
                             setEquivalenteDe(null);

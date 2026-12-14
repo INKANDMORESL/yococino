@@ -14,6 +14,7 @@ import { aprovecharSemana, deshacerAprovechamiento, responderPropuesta, type Pro
 import { hoyISO, nombreDia, sumarDias } from '../src/features/menu/fechas';
 import { fotoPequena } from '../src/features/menu/fotos';
 import { ponerFuera } from '../src/features/menu/fuera';
+import { cargarHoras, comidaPasada, type Horas } from '../src/features/menu/pasada';
 import { diasDeLaSemana, recordatorio, textoAceptada, textoPropuesta } from '../src/features/menu/semanaTextos';
 import { TIPOS, type Comida } from '../src/features/menu/tipos';
 import { colors, radius, shadow, space, type } from '../src/theme';
@@ -40,10 +41,16 @@ export default function SemanaPantalla() {
   const [propuestas, setPropuestas] = useState<Propuesta[]>([]);
   const [aceptadas, setAceptadas] = useState<Propuesta[]>([]);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [horas, setHoras] = useState<Horas>({});
   const [error, setError] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
-    const [c, a] = await Promise.all([cargarComidas(dias[0], dias[dias.length - 1]).catch(() => [] as Comida[]), aprovecharSemana().catch(() => ({ propuestas: [], aceptadas: [] }))]);
+    const [c, a, h] = await Promise.all([
+      cargarComidas(dias[0], dias[dias.length - 1]).catch(() => [] as Comida[]),
+      aprovecharSemana().catch(() => ({ propuestas: [], aceptadas: [] })),
+      cargarHoras().catch(() => ({})),
+    ]);
+    setHoras(h);
     setComidas(c);
     setPropuestas(a.propuestas);
     setAceptadas(a.aceptadas);
@@ -56,7 +63,9 @@ export default function SemanaPantalla() {
 
   const volver = () => (router.canGoBack() ? router.back() : router.navigate('/inicio'));
   const principales = (comidas ?? []).filter((c) => c.tipo_comida === 'almuerzo' || c.tipo_comida === 'cena');
-  const futuras = principales.filter((c) => c.fecha >= hoy);
+  // Lo que ya ha pasado (hoy, pasada su hora, o ya hecho) no cuenta ni se puede marcar como fuera.
+  const pasada = (c: Comida) => comidaPasada(c, horas);
+  const futuras = principales.filter((c) => !pasada(c));
   const fueraN = futuras.filter((c) => c.fuera).length;
   // Todo lo aceptado: lo de hoy y mañana con su recordatorio; lo demás, en una línea. Siempre con «Ya no».
   const recordatorios = aceptadas.map((p) => ({ p, texto: recordatorio(p, hoy) ?? textoAceptada(p) }));
@@ -199,15 +208,16 @@ export default function SemanaPantalla() {
           {dias.map((fecha, n) => {
             const delDia = TOMAS.map((t) => ({ ...t, comida: principales.find((c) => c.fecha === fecha && c.tipo_comida === t.tipo) })).filter((t) => t.comida);
             if (!delDia.length) return null;
-            const todoFuera = delDia.every((t) => t.comida!.fuera);
-            const pasado = fecha < hoy;
+            const pendientes = delDia.filter((t) => !pasada(t.comida!));
+            const todoFuera = pendientes.length > 0 && pendientes.every((t) => t.comida!.fuera);
+            const pasado = pendientes.length === 0;
             return (
               <Aparecer key={fecha} retraso={n * 40}>
                 <View style={[s.dia, pasado && { opacity: 0.55 }]}>
                   <View style={s.diaCabecera}>
                     <Text style={s.diaNombre}>{nombreDia(fecha)}</Text>
                     {pasado ? <Text style={type.small}>Ya pasó</Text> : <Pressable
-                      onPress={() => cambiar(fecha, delDia.map((t) => t.tipo), !todoFuera, `${fecha}|dia`)}
+                      onPress={() => cambiar(fecha, pendientes.map((t) => t.tipo), !todoFuera, `${fecha}|dia`)}
                       disabled={!!ocupado}
                       accessibilityRole="button"
                       hitSlop={8}
@@ -221,7 +231,7 @@ export default function SemanaPantalla() {
                       const clave = `${fecha}|${t.tipo}`;
                       const emoji = TIPOS[c.tipo_comida]?.emoji ?? '🍽️';
                       return (
-                        <View key={t.tipo} style={[s.plato, c.fuera && s.platoFuera]}>
+                        <View key={t.tipo} style={[s.plato, c.fuera && s.platoFuera, !pasado && pasada(c) && { opacity: 0.55 }]}>
                           <Pressable onPress={() => abrirReceta(c)} accessibilityRole="button" accessibilityLabel={`${t.texto}: ${c.receta?.nombre ?? ''}. Ver receta`}>
                             <View>
                               <Foto receta={c.receta} estilo={s.platoFoto} apagada={c.fuera} />
@@ -240,7 +250,9 @@ export default function SemanaPantalla() {
                               {c.receta?.nombre ?? 'Sin plato'}
                             </Text>
                           </Pressable>
-                          {pasado ? null : <Pressable
+                          {pasada(c) ? (
+                            pasado ? null : <Text style={[type.small, s.yaPaso]}>Ya pasó</Text>
+                          ) : <Pressable
                             onPress={() => cambiar(fecha, [t.tipo], !c.fuera, clave)}
                             disabled={!!ocupado}
                             accessibilityRole="switch"
@@ -276,6 +288,7 @@ const s = StyleSheet.create({
   volver: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
   flechaVolver: { fontSize: 26, lineHeight: 28, color: colors.ink, marginTop: -2 },
   seccion: { fontSize: 20, fontWeight: '800', color: colors.ink },
+  yaPaso: { textAlign: 'center', paddingVertical: space.sm },
   recordatorio: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.lemonSoft, borderRadius: radius.lg, padding: space.md },
   yaNo: { alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   yaNoTexto: { fontSize: 13, fontWeight: '800', color: colors.oliveInk },

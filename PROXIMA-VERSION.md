@@ -18,6 +18,10 @@ Versión 1.2.0 (preparada el 13/12/2026, pendiente de lanzar en las tiendas):
 - Enlace de cada receta compartida que la abre en la app (yococino.app/receta.html).
 - Actividad física: días, lugar y nivel en la encuesta y en Perfil; plan semanal adaptado a la edad, ejercicios con animación y vídeo, retos y logros; tarjeta en Inicio y en Progreso.
 
+Versión 1.3 (en preparación):
+- Lista de la compra: «Hoy» solo con lo que queda por cocinar hoy; «Próximos 3 días» y «Próximos 7 días» empiezan mañana (sin hoy). Lo que ya ha pasado (su hora + 1 h) o está hecho no se compra.
+- «Organiza tu semana»: las comidas de hoy que ya han pasado no cuentan, no se pueden marcar como fuera y no se proponen para aprovechar (esto último ya funciona desde el servidor).
+
 Al lanzarla:
 1. Subir "version" en movil/app.json (la tienda pide un número mayor).
 2. «App Android» y «App iPhone» en GitHub Actions.

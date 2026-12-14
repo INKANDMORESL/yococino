@@ -2,19 +2,22 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../lib/supabase';
 import { aprovechadosDe } from '../menu/aprovechar';
 import { cargarFuera as cargarFueraDeCasa, estaFuera } from '../menu/fuera';
+import { cargarHoras, comidaPasada } from '../menu/pasada';
 import type { ComidaConIngredientes, Comensales } from './lista';
 
 export async function cargarIngredientes(desde: string, hasta: string): Promise<ComidaConIngredientes[]> {
   const { data, error } = await supabase
     .from('comidas')
-    .select('id, fecha, tipo_comida, factor, cambios, receta:recetas(id, nombre, coste_racion, bases, ingredientes(nombre, cantidad, unidad, seccion))')
+    .select('id, fecha, tipo_comida, hecha, factor, cambios, receta:recetas(id, nombre, coste_racion, bases, ingredientes(nombre, cantidad, unidad, seccion))')
     .gte('fecha', desde)
     .lte('fecha', hasta)
     .order('fecha');
   if (error) throw new Error('No hemos podido cargar la lista de la compra.');
   // Lo que se come fuera de casa no se compra.
   const fuera = await cargarFueraDeCasa(desde, hasta).catch(() => new Set<string>());
-  const comidas = ((data ?? []) as unknown as ComidaConIngredientes[]).filter((c) => !estaFuera(fuera, c));
+  // Lo que ya ha pasado (hoy, pasada su hora, o ya hecho) tampoco.
+  const horas = await cargarHoras().catch(() => ({}));
+  const comidas = ((data ?? []) as unknown as ComidaConIngredientes[]).filter((c) => !estaFuera(fuera, c) && !comidaPasada(c, horas));
   // Lo que se aprovecha (sofrito de más, platos congelados) cambia lo que hay que comprar.
   const aprovechados = await aprovechadosDe(comidas.map((c) => c.id).filter((x): x is number => !!x)).catch(() => new Map());
   for (const c of comidas) if (c.id && aprovechados.has(c.id)) c.aprovecha = aprovechados.get(c.id);

@@ -5,6 +5,7 @@ import { Chip } from '../../components';
 import { useAuth } from '../../lib/auth';
 import { programarAvisos } from '../../lib/avisosCocina';
 import { supabase } from '../../lib/supabase';
+import { olvidarHoras } from '../menu/pasada';
 import { colors, space, type } from '../../theme';
 import { hoyISO } from '../menu/fechas';
 
@@ -35,6 +36,7 @@ export function AjustesAvisos() {
     const { error } = await supabase.from('profiles').update(cambio).eq('id', sesion.user.id);
     if (error) setA(a);
     else if ('avisos_cocina' in cambio || 'hora_comida' in cambio || 'hora_cena' in cambio) {
+      olvidarHoras();
       programarAvisos({ hoy: hoyISO(), finPrueba: null, pedirPermiso: cambio.avisos_cocina === true }).catch(() => {});
     }
   };
