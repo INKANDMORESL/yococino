@@ -273,3 +273,18 @@ header.con-sombra { box-shadow: 0 6px 24px rgba(29,42,35,.08); }
   .carrusel-flecha { display: none; }
   .desliza { display: block; }
 }
+
+/* Novedades (1.2) */
+.novedades { background: linear-gradient(180deg, var(--bg) 0%, #F2F5EC 100%); }
+.novedad { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; margin-top: 40px; }
+.novedad.al-reves > div { order: 2; }
+.novedad h3 { font-family: var(--display); font-size: 28px; margin: 10px 0 6px; }
+.novedad ul { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.novedad li { background: var(--surface); border-radius: 18px; padding: 14px 16px; box-shadow: var(--shadow); line-height: 1.5; }
+.etiqueta-nueva { display: inline-block; background: var(--lemon); color: var(--ink); font-weight: 800; font-size: 13px; letter-spacing: .5px; border-radius: 999px; padding: 4px 12px; text-transform: uppercase; }
+.reel { justify-self: center; width: 100%; max-width: 320px; aspect-ratio: 9 / 16; border-radius: 28px; background: var(--ink); box-shadow: 0 30px 60px rgba(29,42,35,.22); object-fit: cover; }
+@media (max-width: 860px) {
+  .novedad { grid-template-columns: 1fr; gap: 24px; }
+  .novedad.al-reves > div { order: 0; }
+  .reel { max-width: 280px; }
+}
