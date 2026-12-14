@@ -117,5 +117,12 @@
     "nombre": "Calamares en su tinta",
     "grupo": "pescado",
     "metricool": 465009355
+  },
+  {
+    "fecha": "2026-12-14",
+    "receta": 146,
+    "nombre": "Pollo al chilindrón",
+    "grupo": "carne",
+    "metricool": 467363260
   }
 ]
