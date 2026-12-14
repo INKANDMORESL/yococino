@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Descarga Yococino</title>
+  <link rel="icon" href="favicon.png">
+  <link rel="stylesheet" href="estilo.css?v=7">
+  <style>.salto{max-width:480px;margin:0 auto;padding:60px 20px;text-align:center}.salto .tiendas{justify-content:center;margin-top:20px}</style>
+</head>
+<body>
+  <main class="salto">
+    <img src="icono.png" alt="" width="88" height="88" style="border-radius:22px">
+    <h1 style="margin-top:16px">Descarga Yococino</h1>
+    <p>Tu menú del mes, la lista de la compra y tu plan para moverte. Prueba gratis 7 días.</p>
+    <div class="tiendas">
+      <a class="tienda" id="apple" href="https://apps.apple.com/es/app/id6828504877"><span><small>Descárgala en el</small>App Store</span></a>
+      <a class="tienda" id="google" href="https://play.google.com/store/apps/details?id=app.yococino"><span><small>Disponible en</small>Google Play</span></a>
+    </div>
+  </main>
+  <script>
+    // Enlace de los anuncios: lleva a la tienda del móvil que visita (con el origen de la campaña para Google Play).
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var fuente = (q.get('utm_source') || 'web').replace(/[^a-z0-9_-]/gi, '');
+      var campana = (q.get('utm_campaign') || '').replace(/[^a-z0-9_-]/gi, '');
+      var google = 'https://play.google.com/store/apps/details?id=app.yococino&referrer=' +
+        encodeURIComponent('utm_source=' + fuente + '&utm_medium=anuncio' + (campana ? '&utm_campaign=' + campana : ''));
+      var apple = 'https://apps.apple.com/es/app/id6828504877?ct=' + encodeURIComponent(fuente + (campana ? '-' + campana : ''));
+      document.getElementById('google').href = google;
+      document.getElementById('apple').href = apple;
+      var ua = navigator.userAgent || '';
+      if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) location.replace(apple);
+      else if (/Android/.test(ua)) location.replace(google);
+    })();
+  </script>
+</body>
+</html>
