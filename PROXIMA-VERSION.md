@@ -4,7 +4,7 @@ Versión 1.1.0 lanzada el 8/11/2026 (Android e iPhone) con todo lo que había aq
 alarma que suena con la app abierta, apartado de dulces y su buscador, aviso de las casillas en el registro,
 enlace de confirmación por la web, idioma español en iPhone, paquete de pantalla actualizado y versión para tablet (columna centrada; iPad activado).
 
-Versión 1.2.0 (preparada el 13/12/2026, pendiente de lanzar en las tiendas):
+Versión 1.2.0 lanzada y aprobada el 14/12/2026 (Android e iPhone) con:
 - Cantidades de cada ingrediente debajo de cada paso de la receta.
 - Botón «Olla exprés» en las recetas (o partes) que se pueden hacer en olla, con sus pasos.
 - Presupuesto semanal por persona (barra deslizante, «Me da igual») en la encuesta y en Perfil; el menú lo respeta.
