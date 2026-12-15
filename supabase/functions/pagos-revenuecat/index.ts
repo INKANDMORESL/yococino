@@ -4,6 +4,7 @@
 // La persona es app_user_id = id de su cuenta de Yococino (se pone al iniciar sesión en la app).
 // No se guardan datos personales: solo plan, fechas y tienda.
 import { crearClientes, fallo, responder, servir } from '../_shared/http.ts';
+import { apuntarComision } from '../_shared/creadores.ts';
 
 interface Evento {
   type?: string;
@@ -189,6 +190,8 @@ async function pagos(req: Request): Promise<Response> {
   await apuntarEvento(admin, e, userId ?? null);
   await avisarPorCorreo(admin, e, userId ?? null);
   if (!userId) return responder({ ok: true, ignorado: 'sin_usuario' });
+  // Programa de creadores: 5 € al creador si este cliente entró con su código y paga la anual.
+  await apuntarComision(admin, e, userId).catch((err) => console.error('pagos-revenuecat: comisión:', err instanceof Error ? err.message : String(err)));
 
   // Lo más fiable: preguntar a RevenueCat qué tiene ahora mismo.
   try {

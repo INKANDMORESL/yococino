@@ -1,6 +1,7 @@
 // admin: datos y acciones del panel de gestión (admin.yococino.app). Solo para administradores (tabla admins).
 // Nunca devuelve datos de salud (alergias, condiciones, peso, medidas): no hacen falta para gestionar.
 import { crearClientes, fallo, hoyEspana, responder, servir, sumarDias, type Cliente } from '../_shared/http.ts';
+import { codigoValido, limpiarCodigo, resumenCreador } from '../_shared/creadores.ts';
 import { cupoRecetas } from '../_shared/recetas.ts';
 import { categoriasDe } from '../_shared/categorias.ts';
 
@@ -35,13 +36,14 @@ async function planes(admin: Cliente, ids: string[]) {
   const hoy = hoyEspana();
   const [ajustes, pruebas, subs, admins] = await Promise.all([
     admin.from('ajustes_planes').select('*').eq('id', 1).maybeSingle(),
-    admin.from('pruebas').select('user_id, inicio').in('user_id', ids),
+    admin.from('pruebas').select('user_id, inicio, dias_extra').in('user_id', ids),
     admin.from('suscripciones').select('user_id, activa_hasta, peques').in('user_id', ids),
     admin.from('admins').select('user_id').in('user_id', ids),
   ]);
   const activos = ajustes.data?.planes_activos ?? true;
   const dias = Number(ajustes.data?.dias_prueba) || 7;
   const inicio = new Map((pruebas.data ?? []).map((p) => [p.user_id as string, p.inicio as string]));
+  const extra = new Map((pruebas.data ?? []).map((p) => [p.user_id as string, Number(p.dias_extra) || 0]));
   const hasta = new Map((subs.data ?? []).map((s) => [s.user_id as string, s.activa_hasta as string | null]));
   const conPeques = new Set((subs.data ?? []).filter((s) => s.peques).map((s) => s.user_id as string));
   const esAdmin = new Set((admins.data ?? []).map((a) => a.user_id as string));
@@ -50,7 +52,7 @@ async function planes(admin: Cliente, ids: string[]) {
     ids.map((id) => {
       const h = hasta.get(id);
       const i = inicio.get(id);
-      const fin = i ? sumarDias(i, dias - 1) : null;
+      const fin = i ? sumarDias(i, dias + (extra.get(id) ?? 0) - 1) : null;
       const estado = !activos || esAdmin.has(id) || (h && h > ahora) ? 'premium' : !i ? 'sin empezar' : hoy <= (fin as string) ? 'prueba' : 'caducada';
       return [id, { estado, fin_prueba: fin, suscripcion_hasta: h ?? null, peques: conPeques.has(id), admin: esAdmin.has(id) }];
     }),
@@ -260,7 +262,7 @@ const acciones: Record<string, (admin: Cliente, d: Datos, yo: string) => Promise
     const { data: esAdmin } = await admin.from('admins').select('user_id').eq('user_id', id).maybeSingle();
     if (esAdmin) throw new Error('Los administradores siempre tienen premium: usa otra cuenta.');
     const hace = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
-    const { error } = await admin.from('pruebas').upsert({ user_id: id, inicio: hace });
+    const { error } = await admin.from('pruebas').upsert({ user_id: id, inicio: hace, dias_extra: 0 });
     if (error) throw error;
     const { error: e2 } = await admin.from('suscripciones').update({ activa_hasta: new Date(Date.now() - 86400000).toISOString(), updated_at: new Date().toISOString() }).eq('user_id', id);
     if (e2) throw e2;
@@ -563,6 +565,70 @@ const acciones: Record<string, (admin: Cliente, d: Datos, yo: string) => Promise
     if (error) throw error;
     await admin.from('mensajes').update({ leido_at: new Date().toISOString() }).eq('user_id', id).eq('de', 'cliente').is('leido_at', null);
     return data ?? [];
+  },
+
+  // ---------- Programa de creadores ----------
+  async creadores(admin) {
+    const { data: lista, error } = await admin.from('creadores').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    const ids = (lista ?? []).map((c) => c.id as string);
+    const [{ data: pagosDatos }, { data: pagos }, emails] = await Promise.all([
+      ids.length ? admin.from('creadores_pago').select('*').in('creador_id', ids) : Promise.resolve({ data: [] }),
+      ids.length ? admin.from('pagos_creadores').select('*').in('creador_id', ids).order('solicitado_at', { ascending: false }) : Promise.resolve({ data: [] }),
+      usuarios(admin),
+    ]);
+    const email = new Map(emails.map((u) => [u.id, u.email]));
+    const datos = new Map(((pagosDatos ?? []) as { creador_id: string }[]).map((p) => [p.creador_id, p]));
+    const filas = await Promise.all(
+      (lista ?? []).map(async (c) => ({
+        ...c,
+        email: email.get(c.id as string) ?? '',
+        datos_pago: datos.get(c.id as string) ?? null,
+        resumen: await resumenCreador(admin, { id: c.id as string, codigo: c.codigo as string }),
+      })),
+    );
+    const nombre = new Map(filas.map((c) => [c.id, `${c.nombre} (${c.codigo})`]));
+    return {
+      creadores: filas,
+      pagos: ((pagos ?? []) as Record<string, unknown>[]).map((p) => ({ ...p, creador: nombre.get(p.creador_id as string) ?? '—' })),
+    };
+  },
+
+  async creadorEstado(admin, d) {
+    const id = String(d.id ?? '');
+    const estado = String(d.estado ?? '');
+    if (!/^[0-9a-f-]{36}$/.test(id) || !['activo', 'rechazado', 'pausado', 'pendiente'].includes(estado)) throw new Error('Datos no válidos');
+    const cambio: Record<string, unknown> = { estado, nota_admin: String(d.nota ?? '').slice(0, 500) || null };
+    if (d.codigo) {
+      const codigo = limpiarCodigo(d.codigo);
+      if (!codigoValido(codigo)) throw new Error('Código no válido (4 a 15 letras o números).');
+      const { data: otro } = await admin.from('creadores').select('id').ilike('codigo', codigo).neq('id', id).maybeSingle();
+      if (otro) throw new Error('Ese código ya lo tiene otro creador.');
+      cambio.codigo = codigo;
+    }
+    if (estado === 'activo') cambio.aprobado_at = new Date().toISOString();
+    const { error } = await admin.from('creadores').update(cambio).eq('id', id);
+    if (error) throw error;
+    return { ok: true };
+  },
+
+  // Marca un cobro como pagado (las comisiones pasan a «pagada») o lo anula (vuelven a estar disponibles).
+  async pagoCreador(admin, d) {
+    const id = Number(d.id);
+    const hecho = d.hecho === true;
+    if (!Number.isFinite(id)) throw new Error('Pago no válido');
+    const { error } = await admin
+      .from('pagos_creadores')
+      .update(hecho ? { estado: 'pagado', pagado_at: new Date().toISOString(), nota: String(d.nota ?? '').slice(0, 300) || null } : { estado: 'anulado' })
+      .eq('id', id)
+      .eq('estado', 'solicitado');
+    if (error) throw error;
+    const { error: e2 } = await admin
+      .from('comisiones')
+      .update(hecho ? { estado: 'pagada' } : { estado: 'retenida', pago_id: null })
+      .eq('pago_id', id);
+    if (e2) throw e2;
+    return { ok: true };
   },
 
   async responder(admin, d) {

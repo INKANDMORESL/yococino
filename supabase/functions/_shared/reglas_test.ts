@@ -237,3 +237,13 @@ Deno.test('comida pasada: hoy, según la hora de la toma y la de la persona', ()
   const e = ahoraEspana(new Date('2026-12-14T22:30:00Z'));
   if (e.hoy !== '2026-12-14' || e.minutos !== 23 * 60 + 30) throw new Error(`hora de España mal: ${JSON.stringify(e)}`);
 });
+
+// ---------- Programa de creadores ----------
+import { codigoValido, esAnual, limpiarCodigo } from './creadores.ts';
+
+Deno.test('creadores: solo cuenta la anual y los códigos se limpian', () => {
+  if (!esAnual('yococinopremiumyear') || !esAnual('yococino_premium:yococinopequesyear')) throw new Error('anual');
+  if (esAnual('yococinopremiummes') || esAnual('yococinopequesmes') || esAnual(null)) throw new Error('mensual no cuenta');
+  if (limpiarCodigo(' lucia-cocina 25 ') !== 'LUCIACOCINA25') throw new Error('limpiar');
+  if (!codigoValido('LUCIA') || codigoValido('LU') || codigoValido('LUCIA COCINA')) throw new Error('validar');
+});
