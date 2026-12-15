@@ -41,7 +41,7 @@ export function CodigoCreador() {
       <Text style={type.heading}>🎁 ¿Tienes un código?</Text>
       {actual ? null : (
         <>
-          <Text style={type.small}>Si te ha recomendado Yococino un creador, escribe su código y tendrás 14 días de prueba gratis.</Text>
+          <Text style={type.small}>Si te ha recomendado Yococino alguien con un código, escríbelo aquí.</Text>
           <View style={s.fila}>
             <Campo etiqueta="Código" grande={false} value={codigo} onChangeText={setCodigo} autoCapitalize="characters" autoCorrect={false} placeholder="Ej.: LUCIA" />
           </View>

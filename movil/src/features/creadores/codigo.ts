@@ -1,5 +1,5 @@
-// Código de creador (programa de influencers): quien lo escribe tiene 14 días de prueba en vez de 7 y el creador
-// gana una comisión si luego se suscribe al plan anual. Se escribe al crear la cuenta (antes de que exista: se
+// Código de creador (programa de influencers): queda vinculado al creador, que gana una comisión si la persona
+// se suscribe luego al plan anual (no da días de prueba de más). Se escribe al crear la cuenta (antes de que exista: se
 // guarda en el móvil y se aplica al entrar) o en Perfil los 7 primeros días. Función SQL aplicar_codigo.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../lib/supabase';
@@ -8,7 +8,7 @@ const CLAVE = 'yococino:codigo-creador';
 export const limpiarCodigo = (c: string) => c.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 const MENSAJES: Record<string, string> = {
-  ok: '¡Código aplicado! Tienes 14 días de prueba gratis.',
+  ok: '¡Código aplicado! Gracias por venir de su parte.',
   no_existe: 'Ese código no existe. Revisa que esté bien escrito.',
   ya_tiene: 'Tu cuenta ya tiene un código.',
   tarde: 'Los códigos solo se pueden usar en los 7 primeros días de la cuenta.',

@@ -138,7 +138,7 @@
       <div class="cr-caja">
         ${cabecera}
         <div class="cr-codigo"><div><span class="cr-peq">Tu código</span><br><b id="codigo">${esc(c.codigo)}</b></div><button class="boton claro" id="copiar" type="button">Copiar código</button></div>
-        <p class="cr-peq" style="margin:0">Quien escriba <b>${esc(c.codigo)}</b> al crear su cuenta en la app tendrá 14 días de prueba gratis. Ganas ${euros(5)} por cada persona con tu código que se suscriba al plan anual. Recuerda indicar que es publicidad (#publi).</p>
+        <p class="cr-peq" style="margin:0">Quien escriba <b>${esc(c.codigo)}</b> al crear su cuenta en la app queda vinculado a ti. Ganas ${euros(5)} por cada persona con tu código que se suscriba al plan anual. Recuerda indicar que es publicidad (#publi).</p>
         ${aviso ? `<div class="cr-aviso ${esError ? 'error' : ''}">${esc(aviso)}</div>` : ''}
         <div class="cr-numeros">
           <div class="cr-num"><b>${r.usos}</b><span>cuentas con tu código</span></div>

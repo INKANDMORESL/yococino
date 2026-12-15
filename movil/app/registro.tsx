@@ -180,7 +180,7 @@ export default function Registro() {
               grande={false}
               value={codigo}
               onChangeText={setCodigo}
-              placeholder="Si te lo ha dado alguien: 14 días gratis"
+              placeholder="Si te ha recomendado alguien"
               autoCapitalize="characters"
               autoCorrect={false}
             />
