@@ -64,6 +64,7 @@
     ['mensajes', 'Mensajes'],
     ['suscripciones', 'Suscripciones'],
     ['promociones', 'Promociones'],
+    ['creadores', 'Creadores'],
     ['facturacion', 'Facturación'],
     ['recetas', 'Recetas'],
     ['gastos', 'Gastos de IA'],
@@ -187,6 +188,92 @@
       URL.revokeObjectURL(a.href);
     };
   };
+
+  // ---------- Creadores (programa de influencers) ----------
+  const ESTADO_CREADOR = { pendiente: ['Pendiente', 'e-prueba'], activo: ['Activo', 'e-premium'], rechazado: ['Rechazado', 'e-caducada'], pausado: ['En pausa', 'e-gris'] };
+  const etCreador = (e) => {
+    const [t, c] = ESTADO_CREADOR[e] || [e, 'e-gris'];
+    return `<span class="etiqueta ${c}">${t}</span>`;
+  };
+  const eur = (n) => `${Number(n || 0).toLocaleString('es-ES', { maximumFractionDigits: 2 })} €`;
+
+  V.creadores = async () => {
+    const r = await pedir('creadores');
+    const lista = r.creadores;
+    const pendientes = r.pagos.filter((p) => p.estado === 'solicitado');
+    const pendientesAlta = lista.filter((c) => c.estado === 'pendiente').length;
+    marco('creadores', `
+      <div class="fila entre"><div><h1>Creadores</h1><p class="sub">${lista.length} creadores · ${pendientesAlta} por aprobar · ${pendientes.length} cobros por hacer. Ganan 5 € por cada suscripción anual con su código (30 días de espera); cobran al llegar a 50 €.</p></div>
+      <a class="boton suave" href="https://yococino.app/creadores/" target="_blank" rel="noopener">Ver la web de creadores</a></div>
+      <div id="res-cr"></div>
+      ${pendientes.length ? `<h2 style="margin-top:20px">Cobros por hacer</h2><table><thead><tr><th>Pedido</th><th>Creador</th><th>Importe</th><th>Forma</th><th></th></tr></thead><tbody>
+        ${pendientes.map((p) => `<tr><td>${fecha(p.solicitado_at)}</td><td>${esc(p.creador)}</td><td><b>${eur(p.importe)}</b></td><td>${p.metodo === 'amazon' ? 'Tarjeta Amazon (envíala a su email)' : 'Transferencia (con factura)'}</td>
+        <td><button class="boton" data-pagado="${p.id}">Marcar pagado</button> <button class="boton peligro" data-anular="${p.id}">Anular</button></td></tr>`).join('')}</tbody></table>` : ''}
+      <h2 style="margin-top:20px">Todos</h2>
+      <table><thead><tr><th>Creador</th><th>Código</th><th>Estado</th><th>Cuentas</th><th>Anuales</th><th>Disponible</th><th>Pagado</th></tr></thead><tbody>
+      ${lista.map((c) => `<tr class="clic" data-cr="${esc(c.id)}"><td>${esc(c.nombre)}<div class="peq muted">${esc(c.red)}: ${esc(c.usuario_red)}${c.seguidores ? ` · ${esc(c.seguidores)}` : ''}</div></td><td><b>${esc(c.codigo)}</b></td><td>${etCreador(c.estado)}</td><td>${c.resumen.usos}</td><td>${c.resumen.anuales}</td><td>${eur(c.resumen.disponible)}</td><td>${eur(c.resumen.pagado)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Todavía no se ha registrado nadie.</td></tr>'}
+      </tbody></table>
+      ${r.pagos.filter((p) => p.estado !== 'solicitado').length ? `<h2 style="margin-top:20px">Historial de cobros</h2><table><thead><tr><th>Pedido</th><th>Creador</th><th>Importe</th><th>Forma</th><th>Estado</th></tr></thead><tbody>
+        ${r.pagos.filter((p) => p.estado !== 'solicitado').map((p) => `<tr><td>${fecha(p.solicitado_at)}</td><td>${esc(p.creador)}</td><td>${eur(p.importe)}</td><td>${p.metodo === 'amazon' ? 'Amazon' : 'Transferencia'}</td><td>${p.estado === 'pagado' ? `Pagado ${fecha(p.pagado_at)}` : 'Anulado'}</td></tr>`).join('')}</tbody></table>` : ''}`);
+    const res = document.getElementById('res-cr');
+    const accion = async (fn) => {
+      try {
+        await fn();
+        V.creadores();
+      } catch (e) {
+        res.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`;
+      }
+    };
+    document.querySelectorAll('[data-pagado]').forEach((b) => (b.onclick = () => {
+      const nota = prompt('¿Pagado? Puedes apuntar una nota (por ejemplo, la referencia de la transferencia o de la tarjeta):', '');
+      if (nota === null) return;
+      accion(() => pedir('pagoCreador', { id: Number(b.dataset.pagado), hecho: true, nota }));
+    }));
+    document.querySelectorAll('[data-anular]').forEach((b) => (b.onclick = () => {
+      if (confirm('¿Anular este cobro? El dinero vuelve a estar disponible para el creador.')) accion(() => pedir('pagoCreador', { id: Number(b.dataset.anular), hecho: false }));
+    }));
+    document.querySelectorAll('tr[data-cr]').forEach((tr) => (tr.onclick = () => fichaCreador(lista.find((c) => c.id === tr.dataset.cr))));
+  };
+
+  function fichaCreador(c) {
+    const dp = c.datos_pago || {};
+    marco('creadores', `
+      <a href="#creadores" class="peq">← Volver a Creadores</a>
+      <div class="fila entre" style="margin-top:8px"><div><h1>${esc(c.nombre)}</h1><p class="sub">${esc(c.email)} · ${esc(c.red)}: ${esc(c.usuario_red)}${c.seguidores ? ` · ${esc(c.seguidores)} seguidores` : ''}</p></div>${etCreador(c.estado)}</div>
+      <div class="tarjetas" style="margin-top:14px">
+        <div class="tarjeta"><div class="num">${c.resumen.usos}</div><div class="eti">Cuentas con su código</div></div>
+        <div class="tarjeta"><div class="num">${c.resumen.anuales}</div><div class="eti">Suscripciones anuales</div></div>
+        <div class="tarjeta"><div class="num">${eur(c.resumen.esperando)}</div><div class="eti">Esperando 30 días</div></div>
+        <div class="tarjeta verde"><div class="num">${eur(c.resumen.disponible)}</div><div class="eti">Disponible</div></div>
+        <div class="tarjeta"><div class="num">${eur(c.resumen.pagado)}</div><div class="eti">Pagado</div></div>
+      </div>
+      <div class="tarjeta" style="margin-top:14px">
+        <h2>Aprobar o cambiar</h2>
+        <div class="fila" style="margin-top:10px"><label>Código <input id="cr-codigo" value="${esc(c.codigo)}" style="text-transform:uppercase"></label></div>
+        <div class="fila" style="margin-top:10px"><label style="flex:1">Nota interna <input id="cr-nota" value="${esc(c.nota_admin || '')}" style="width:100%"></label></div>
+        <div class="fila" style="margin-top:12px">
+          <button class="boton" data-estado="activo">${c.estado === 'activo' ? 'Guardar' : 'Aprobar'}</button>
+          <button class="boton suave" data-estado="pausado">Pausar</button>
+          <button class="boton peligro" data-estado="rechazado">Rechazar</button>
+        </div>
+        <div id="res-ficha"></div>
+        <p class="peq muted">Al aprobarlo, su código empieza a funcionar en la app. Avísale por email (${esc(c.email)}).</p>
+      </div>
+      <div class="tarjeta" style="margin-top:14px">
+        <h2>Cobro</h2>
+        <p>Forma: <b>${c.forma_pago === 'amazon' ? 'Tarjeta regalo de Amazon de 50 €' : 'Transferencia (autónomo, con factura)'}</b></p>
+        ${c.forma_pago === 'transferencia' ? `<p>Nombre fiscal: <b>${esc(dp.nombre_fiscal || '—')}</b> · NIF: <b>${esc(dp.nif || '—')}</b><br>Dirección: ${esc(dp.direccion || '—')}<br>IBAN: <b>${esc(dp.iban || '—')}</b></p>` : ''}
+      </div>`);
+    document.querySelectorAll('[data-estado]').forEach((b) => (b.onclick = async () => {
+      try {
+        await pedir('creadorEstado', { id: c.id, estado: b.dataset.estado, codigo: document.getElementById('cr-codigo').value, nota: document.getElementById('cr-nota').value });
+        location.hash = 'creadores';
+        V.creadores();
+      } catch (e) {
+        document.getElementById('res-ficha').innerHTML = `<div class="aviso error">${esc(e.message)}</div>`;
+      }
+    }));
+  }
 
   // Nombre de cada uso de la IA (tabla usos_ia).
   const NOMBRES_GASTO = {

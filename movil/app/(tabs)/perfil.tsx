@@ -23,6 +23,7 @@ import { ComoComes } from '../../src/features/perfil/ComoComes';
 import { guardarCache, leerCache } from '../../src/lib/cache';
 import { colors, radius, shadow, space, type } from '../../src/theme';
 import { AjustesAvisos } from '../../src/features/perfil/AjustesAvisos';
+import { CodigoCreador } from '../../src/features/creadores/CodigoCreador';
 import { useSubirAlTocarPestana } from '../../src/lib/subirArriba';
 
 type Seccion = 'objetivo' | 'actividad' | 'salud' | 'gustos' | 'cocina' | 'casa';
@@ -250,6 +251,8 @@ export default function Perfil() {
             </Tarjeta>
           )}
         </Aparecer>
+
+        <CodigoCreador />
 
         {admin ? (
           <View>

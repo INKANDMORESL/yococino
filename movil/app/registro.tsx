@@ -11,6 +11,7 @@ import { evaluar } from '../src/features/encuesta/modelo';
 import { useEncuesta } from '../src/features/encuesta/store';
 import { mensajeError, useAuth } from '../src/lib/auth';
 import { BotonApple } from '../src/features/cuenta/BotonApple';
+import { dejarCodigoPendiente } from '../src/features/creadores/codigo';
 import { dejarEncuestaPendiente } from '../src/lib/perfil';
 import { colors, space, type } from '../src/theme';
 
@@ -23,6 +24,7 @@ export default function Registro() {
   const [consentimiento, setConsentimiento] = useState(false);
   const [condiciones, setCondiciones] = useState(false);
   const [promociones, setPromociones] = useState(false);
+  const [codigo, setCodigo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<'email' | 'google' | 'apple' | null>(null);
   const [enviadoA, setEnviadoA] = useState<string | null>(null);
@@ -63,6 +65,7 @@ export default function Registro() {
     setOcupado('google');
     try {
       await dejarEncuestaPendiente(encuesta, consentimiento, promociones);
+      await dejarCodigoPendiente(codigo);
       await entrarConGoogle();
     } catch (e) {
       fallo(mensajeError(e), 'arriba');
@@ -80,6 +83,7 @@ export default function Registro() {
     setOcupado('email');
     try {
       await dejarEncuestaPendiente(encuesta, consentimiento, promociones);
+      await dejarCodigoPendiente(codigo);
       const { necesitaConfirmar } = await registrarConEmail(email.trim(), contrasena);
       if (necesitaConfirmar) setEnviadoA(email.trim());
     } catch (e) {
@@ -128,6 +132,7 @@ export default function Registro() {
                 setError(null);
                 if (!comprobarPermisos('arriba')) return false;
                 await dejarEncuestaPendiente(encuesta, consentimiento, promociones);
+      await dejarCodigoPendiente(codigo);
                 return true;
               }}
             />
@@ -170,6 +175,15 @@ export default function Registro() {
                 <Text style={s.verTexto}>{ver ? 'Ocultar contraseña' : 'Mostrar contraseña'}</Text>
               </Pressable>
             </View>
+            <Campo
+              etiqueta="Código de creador (opcional)"
+              grande={false}
+              value={codigo}
+              onChangeText={setCodigo}
+              placeholder="Si te lo ha dado alguien: 14 días gratis"
+              autoCapitalize="characters"
+              autoCorrect={false}
+            />
           </Aparecer>
 
           <Aparecer retraso={280} style={{ gap: space.lg }}>

@@ -4,6 +4,7 @@ import { vaciarCache } from './cache';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { aplicarCodigoPendiente } from '../features/creadores/codigo';
 import { Platform } from 'react-native';
 import { guardarEncuestaPendiente } from './perfil';
 import { supabase, supabaseConfigurado } from './supabase';
@@ -71,6 +72,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (evento === 'PASSWORD_RECOVERY') setRecuperando(true);
       // Al entrar por primera vez, guardar la encuesta que se rellenó antes de registrarse.
       if (nueva) guardarEncuestaPendiente(nueva.user.id).catch(() => {});
+      // Y el código de creador que se escribió al crear la cuenta.
+      if (nueva) aplicarCodigoPendiente().catch(() => {});
       if (nueva) {
         iniciarPagos(nueva.user.id);
         guardarRegion(nueva.user.id);
