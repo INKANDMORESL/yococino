@@ -124,7 +124,7 @@
       <form class="cr-caja" id="f-contrato">
         <p class="cr-peq" style="margin:0">Hola, ${esc(d.creador.nombre)} · ${esc(d.email)} · <a href="#" id="salir">Cerrar sesión</a></p>
         <h2>🎉 ¡Te hemos aprobado! Antes de empezar, lee y acepta el contrato</h2>
-        <p class="cr-peq" style="margin:0">Cuando lo aceptes verás tu código y empezará a funcionar en la app. Puedes <a href="contrato.html" target="_blank">abrirlo o imprimirlo aquí</a>.</p>
+        <p class="cr-peq" style="margin:0">Cuando lo aceptes verás tu código, empezará a funcionar en la app y tendrás <b>un año de Yococino gratis</b> en tu cuenta. Puedes <a href="contrato.html" target="_blank">abrirlo o imprimirlo aquí</a>.</p>
         <div class="cr-contrato legal">${texto}</div>
         <div class="cr-fila">
           <label>Nombre y apellidos completos (o razón social)<input type="text" name="nombre_legal" maxlength="120" autocomplete="name" required></label>
@@ -140,7 +140,7 @@
       const f = new FormData(ev.target);
       ev.target.querySelector('button[type=submit]').disabled = true;
       try {
-        panel(await pedir('aceptarContrato', { version: d.contrato_version, nombre_legal: f.get('nombre_legal'), documento: f.get('documento'), acepta: f.get('acepta') === 'on' }), '¡Contrato aceptado! Ya puedes compartir tu código.');
+        panel(await pedir('aceptarContrato', { version: d.contrato_version, nombre_legal: f.get('nombre_legal'), documento: f.get('documento'), acepta: f.get('acepta') === 'on' }), '¡Contrato aceptado! Ya tienes un año de Yococino gratis y puedes compartir tu código.');
       } catch (e) {
         pantallaContrato(d, e.message);
       }

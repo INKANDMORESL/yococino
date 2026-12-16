@@ -92,11 +92,24 @@ const acciones: Record<string, (admin: Cliente, d: Datos, id: string, email: str
     const ahora = new Date().toISOString();
     const { error } = await admin.from('creadores').update({ contrato_version: CONTRATO_VERSION, contrato_at: ahora, contrato_ip: ip || null }).eq('id', id);
     if (error) throw error;
+    // Regalo: un año de suscripción (con Peques), salvo que ya pague una suscripción de la tienda.
+    const { data: sus } = await admin.from('suscripciones').select('producto, activa_hasta').eq('user_id', id).maybeSingle();
+    const pagaYa = sus && sus.producto && sus.producto !== 'regalo' && sus.activa_hasta && new Date(sus.activa_hasta) > new Date();
+    let regalo = 'no (ya paga)';
+    if (!pagaYa) {
+      const hasta = new Date();
+      hasta.setFullYear(hasta.getFullYear() + 1);
+      const fin = sus?.activa_hasta && new Date(sus.activa_hasta) > hasta ? sus.activa_hasta : hasta.toISOString();
+      const { error: e3 } = await admin.from('suscripciones').upsert({ user_id: id, plan_anual: true, peques: true, producto: 'regalo', activa_hasta: fin, updated_at: ahora });
+      if (e3) throw e3;
+      regalo = `sí, hasta ${new Date(fin).toLocaleDateString('es-ES')}`;
+    }
     await avisarDueno(`✍️ ${c.nombre} ha firmado el contrato de creador`, [
       ['Creador', `${c.nombre} (${c.codigo})`],
       ['Email', email],
       ['Nombre legal', nombre],
       ['Versión', CONTRATO_VERSION],
+      ['Año gratis', regalo],
       ['Fecha', new Date(ahora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })],
     ]);
     return yo(admin, id, email);
