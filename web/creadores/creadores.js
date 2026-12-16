@@ -112,8 +112,44 @@
     };
   }
 
+  // ---------- Contrato (lo primero al ser aprobado) ----------
+  async function pantallaContrato(d, aviso = '') {
+    let texto = '<p>No se ha podido cargar el contrato. <a href="contrato.html" target="_blank">Ábrelo aquí</a>.</p>';
+    try {
+      const html = await (await fetch('contrato.html?v=' + encodeURIComponent(d.contrato_version))).text();
+      const art = new DOMParser().parseFromString(html, 'text/html').getElementById('contrato');
+      if (art) texto = art.innerHTML;
+    } catch (_) { /* se queda el enlace */ }
+    app.innerHTML = `
+      <form class="cr-caja" id="f-contrato">
+        <p class="cr-peq" style="margin:0">Hola, ${esc(d.creador.nombre)} · ${esc(d.email)} · <a href="#" id="salir">Cerrar sesión</a></p>
+        <h2>🎉 ¡Te hemos aprobado! Antes de empezar, lee y acepta el contrato</h2>
+        <p class="cr-peq" style="margin:0">Cuando lo aceptes verás tu código y empezará a funcionar en la app. Puedes <a href="contrato.html" target="_blank">abrirlo o imprimirlo aquí</a>.</p>
+        <div class="cr-contrato legal">${texto}</div>
+        <div class="cr-fila">
+          <label>Nombre y apellidos completos (o razón social)<input type="text" name="nombre_legal" maxlength="120" autocomplete="name" required></label>
+          <label>DNI, NIE o NIF<input type="text" name="documento" maxlength="20" style="text-transform:uppercase" required></label>
+        </div>
+        <label class="cr-check"><input type="checkbox" name="acepta" required> He leído y acepto el contrato de colaboración publicitaria (versión ${esc(d.contrato_version)}).</label>
+        ${aviso ? `<div class="cr-aviso error">${esc(aviso)}</div>` : ''}
+        <button class="boton" type="submit">Aceptar el contrato</button>
+      </form>`;
+    document.getElementById('salir').onclick = salir;
+    document.getElementById('f-contrato').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      ev.target.querySelector('button[type=submit]').disabled = true;
+      try {
+        panel(await pedir('aceptarContrato', { version: d.contrato_version, nombre_legal: f.get('nombre_legal'), documento: f.get('documento'), acepta: f.get('acepta') === 'on' }), '¡Contrato aceptado! Ya puedes compartir tu código.');
+      } catch (e) {
+        pantallaContrato(d, e.message);
+      }
+    };
+  }
+
   // ---------- Panel ----------
   function panel(d, aviso = '', esError = false) {
+    if (d.contrato_pendiente) return pantallaContrato(d);
     const c = d.creador;
     const r = d.resumen;
     const cabecera = `<p class="cr-peq" style="margin:0">Hola, ${esc(c.nombre)} · ${esc(d.email)} · <a href="#" id="salir">Cerrar sesión</a></p>`;
@@ -137,6 +173,7 @@
     app.innerHTML = `
       <div class="cr-caja">
         ${cabecera}
+        <p class="cr-peq" style="margin:0">Contrato aceptado el ${fecha(c.contrato_at)} · <a href="contrato.html" target="_blank">Ver contrato</a></p>
         <div class="cr-codigo"><div><span class="cr-peq">Tu código</span><br><b id="codigo">${esc(c.codigo)}</b></div><button class="boton claro" id="copiar" type="button">Copiar código</button></div>
         <p class="cr-peq" style="margin:0">Quien escriba <b>${esc(c.codigo)}</b> al crear su cuenta en la app queda vinculado a ti. Ganas ${euros(5)} por cada persona con tu código que se suscriba al plan anual. Recuerda indicar que es publicidad (#publi).</p>
         ${aviso ? `<div class="cr-aviso ${esError ? 'error' : ''}">${esc(aviso)}</div>` : ''}

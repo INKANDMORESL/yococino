@@ -41,3 +41,6 @@
   .cr-fila { grid-template-columns: 1fr; }
   .cr-codigo b { font-size: 32px; }
 }
+.cr-contrato { max-height: 420px; overflow-y: auto; border: 1.5px solid var(--line); border-radius: 18px; padding: 8px 20px 16px; background: var(--bg); font-size: 15px; }
+.cr-contrato h1 { font-size: 24px; margin-top: 12px; }
+.cr-contrato h2 { font-size: 18px; margin-top: 18px; }

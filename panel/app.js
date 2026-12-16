@@ -211,7 +211,7 @@
         <td><button class="boton" data-pagado="${p.id}">Marcar pagado</button> <button class="boton peligro" data-anular="${p.id}">Anular</button></td></tr>`).join('')}</tbody></table>` : ''}
       <h2 style="margin-top:20px">Todos</h2>
       <table><thead><tr><th>Creador</th><th>Código</th><th>Estado</th><th>Cuentas</th><th>Anuales</th><th>Disponible</th><th>Pagado</th></tr></thead><tbody>
-      ${lista.map((c) => `<tr class="clic" data-cr="${esc(c.id)}"><td>${esc(c.nombre)}<div class="peq muted">${esc(c.red)}: ${esc(c.usuario_red)}${c.seguidores ? ` · ${esc(c.seguidores)}` : ''}</div></td><td><b>${esc(c.codigo)}</b></td><td>${etCreador(c.estado)}</td><td>${c.resumen.usos}</td><td>${c.resumen.anuales}</td><td>${eur(c.resumen.disponible)}</td><td>${eur(c.resumen.pagado)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Todavía no se ha registrado nadie.</td></tr>'}
+      ${lista.map((c) => `<tr class="clic" data-cr="${esc(c.id)}"><td>${esc(c.nombre)}<div class="peq muted">${esc(c.red)}: ${esc(c.usuario_red)}${c.seguidores ? ` · ${esc(c.seguidores)}` : ''}</div></td><td><b>${esc(c.codigo)}</b></td><td>${etCreador(c.estado)}${c.estado === 'activo' && !c.contrato_at ? '<div class="peq muted">Falta que firme el contrato</div>' : ''}</td><td>${c.resumen.usos}</td><td>${c.resumen.anuales}</td><td>${eur(c.resumen.disponible)}</td><td>${eur(c.resumen.pagado)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Todavía no se ha registrado nadie.</td></tr>'}
       </tbody></table>
       ${r.pagos.filter((p) => p.estado !== 'solicitado').length ? `<h2 style="margin-top:20px">Historial de cobros</h2><table><thead><tr><th>Pedido</th><th>Creador</th><th>Importe</th><th>Forma</th><th>Estado</th></tr></thead><tbody>
         ${r.pagos.filter((p) => p.estado !== 'solicitado').map((p) => `<tr><td>${fecha(p.solicitado_at)}</td><td>${esc(p.creador)}</td><td>${eur(p.importe)}</td><td>${p.metodo === 'amazon' ? 'Amazon' : 'Transferencia'}</td><td>${p.estado === 'pagado' ? `Pagado ${fecha(p.pagado_at)}` : 'Anulado'}</td></tr>`).join('')}</tbody></table>` : ''}`);
@@ -258,6 +258,10 @@
         </div>
         <div id="res-ficha"></div>
         <p class="peq muted">Al aprobarlo, su código empieza a funcionar en la app. Avísale por email (${esc(c.email)}).</p>
+      </div>
+      <div class="tarjeta" style="margin-top:14px">
+        <h2>Contrato</h2>
+        ${c.contrato_at ? `<p>Firmado el <b>${fecha(c.contrato_at)}</b> (versión ${esc(c.contrato_version || '')}) por <b>${esc(dp.nombre_legal || '—')}</b>, ${esc(dp.documento || '—')}${c.contrato_ip ? ` · IP ${esc(c.contrato_ip)}` : ''}. <a href="https://yococino.app/creadores/contrato.html" target="_blank" rel="noopener">Ver contrato</a></p>` : `<p class="muted">${c.estado === 'activo' ? 'Aprobado, pero aún no ha firmado el contrato: su código no funciona todavía.' : 'Lo firmará al aprobarlo.'}</p>`}
       </div>
       <div class="tarjeta" style="margin-top:14px">
         <h2>Cobro</h2>

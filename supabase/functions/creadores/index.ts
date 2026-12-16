@@ -2,7 +2,7 @@
 // Acciones: yo (su ficha, resumen, pagos y últimas comisiones), registrar, guardarPago, solicitarPago.
 // Nunca se enseña quién es cada cliente: solo números.
 import { crearClientes, fallo, responder, servir, type Cliente } from '../_shared/http.ts';
-import { avisarDueno, codigoValido, limpiarCodigo, MINIMO_COBRO_EUR, resumenCreador, TARJETA_AMAZON_EUR } from '../_shared/creadores.ts';
+import { avisarDueno, codigoValido, CONTRATO_VERSION, limpiarCodigo, MINIMO_COBRO_EUR, resumenCreador, TARJETA_AMAZON_EUR } from '../_shared/creadores.ts';
 
 type Datos = Record<string, unknown>;
 const texto = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
@@ -11,7 +11,7 @@ const ibanValido = (iban: string) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)
 
 async function ficha(admin: Cliente, id: string) {
   const { data } = await admin.from('creadores').select('*').eq('id', id).maybeSingle();
-  return data as { id: string; nombre: string; codigo: string; estado: string; forma_pago: string; red: string; usuario_red: string } | null;
+  return data as { id: string; nombre: string; codigo: string; estado: string; forma_pago: string; red: string; usuario_red: string; contrato_version: string | null; contrato_at: string | null } | null;
 }
 
 async function yo(admin: Cliente, id: string, email: string) {
@@ -24,9 +24,13 @@ async function yo(admin: Cliente, id: string, email: string) {
     admin.from('comisiones').select('importe, estado, disponible_desde, created_at').eq('creador_id', id).order('created_at', { ascending: false }).limit(30),
   ]);
   const p = pago.data as { nombre_fiscal: string | null; nif: string | null; direccion: string | null; iban: string | null } | null;
+  // Aprobado pero sin el contrato aceptado (o con una versión anterior): primero el contrato, y sin código.
+  const contratoPendiente = c.estado === 'activo' && c.contrato_version !== CONTRATO_VERSION;
   return {
     email,
-    creador: { nombre: c.nombre, codigo: c.codigo, estado: c.estado, forma_pago: c.forma_pago, red: c.red, usuario_red: c.usuario_red },
+    contrato_pendiente: contratoPendiente,
+    contrato_version: CONTRATO_VERSION,
+    creador: { nombre: c.nombre, codigo: contratoPendiente ? '' : c.codigo, estado: c.estado, forma_pago: c.forma_pago, red: c.red, usuario_red: c.usuario_red, contrato_at: c.contrato_at },
     datos_pago: p ? { nombre_fiscal: p.nombre_fiscal, nif: p.nif, direccion: p.direccion, iban: ocultarIban(p.iban) } : null,
     resumen,
     minimo: MINIMO_COBRO_EUR,
@@ -35,7 +39,7 @@ async function yo(admin: Cliente, id: string, email: string) {
   };
 }
 
-const acciones: Record<string, (admin: Cliente, d: Datos, id: string, email: string) => Promise<unknown>> = {
+const acciones: Record<string, (admin: Cliente, d: Datos, id: string, email: string, ip: string) => Promise<unknown>> = {
   yo: (admin, _d, id, email) => yo(admin, id, email),
 
   async registrar(admin, d, id, email) {
@@ -73,6 +77,31 @@ const acciones: Record<string, (admin: Cliente, d: Datos, id: string, email: str
     return yo(admin, id, email);
   },
 
+  // Acepta el contrato de colaboración publicitaria (versión actual), con nombre completo y DNI/NIE/NIF.
+  async aceptarContrato(admin, d, id, email, ip) {
+    const c = await ficha(admin, id);
+    if (!c || c.estado !== 'activo') throw new Error('Tu cuenta de creador aún no está aprobada.');
+    if (d.version !== CONTRATO_VERSION) throw new Error('El contrato ha cambiado. Recarga la página y vuelve a leerlo.');
+    if (d.acepta !== true) throw new Error('Tienes que marcar que aceptas el contrato.');
+    const nombre = texto(d.nombre_legal, 120);
+    const documento = texto(d.documento, 20).toUpperCase().replace(/[\s-]/g, '');
+    if (nombre.split(' ').filter(Boolean).length < 2) throw new Error('Escribe tu nombre y apellidos completos (o la razón social).');
+    if (!/^([0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z]|[A-Z][0-9]{7}[0-9A-Z])$/.test(documento)) throw new Error('El DNI, NIE o NIF no parece correcto.');
+    const { error: e1 } = await admin.from('creadores_pago').upsert({ creador_id: id, nombre_legal: nombre, documento, updated_at: new Date().toISOString() }, { onConflict: 'creador_id' });
+    if (e1) throw e1;
+    const ahora = new Date().toISOString();
+    const { error } = await admin.from('creadores').update({ contrato_version: CONTRATO_VERSION, contrato_at: ahora, contrato_ip: ip || null }).eq('id', id);
+    if (error) throw error;
+    await avisarDueno(`✍️ ${c.nombre} ha firmado el contrato de creador`, [
+      ['Creador', `${c.nombre} (${c.codigo})`],
+      ['Email', email],
+      ['Nombre legal', nombre],
+      ['Versión', CONTRATO_VERSION],
+      ['Fecha', new Date(ahora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })],
+    ]);
+    return yo(admin, id, email);
+  },
+
   async guardarPago(admin, d, id, email) {
     const c = await ficha(admin, id);
     if (!c) throw new Error('Primero regístrate.');
@@ -102,6 +131,7 @@ const acciones: Record<string, (admin: Cliente, d: Datos, id: string, email: str
   async solicitarPago(admin, _d, id, email) {
     const c = await ficha(admin, id);
     if (!c || c.estado !== 'activo') throw new Error('Tu cuenta de creador no está activa.');
+    if (c.contrato_version !== CONTRATO_VERSION) throw new Error('Antes tienes que aceptar el contrato.');
     const { data: com } = await admin
       .from('comisiones')
       .select('id, importe')
@@ -150,7 +180,8 @@ async function manejar(req: Request): Promise<Response> {
   const accion = acciones[String(cuerpo.accion)];
   if (!accion) return fallo(400, 'accion', 'Acción desconocida.');
   try {
-    return responder({ ok: true, datos: await accion(admin, cuerpo, user.id, user.email ?? '') });
+    const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim().slice(0, 64);
+    return responder({ ok: true, datos: await accion(admin, cuerpo, user.id, user.email ?? '', ip) });
   } catch (e) {
     return fallo(400, 'datos', e instanceof Error ? e.message : 'No se ha podido hacer.');
   }

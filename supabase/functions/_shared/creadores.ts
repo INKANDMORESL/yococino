@@ -4,6 +4,8 @@ import type { Cliente } from './http.ts';
 export const COMISION_EUR = 5;
 export const MINIMO_COBRO_EUR = 50;
 export const TARJETA_AMAZON_EUR = 50;
+// Versión del contrato (web/creadores/contrato.html, data-version). Si cambia, todos tienen que volver a aceptarlo.
+export const CONTRATO_VERSION = '2026-12-16';
 
 // Solo la suscripción anual cuenta (decisión del dueño).
 export const esAnual = (producto: string | null | undefined) => /year|anual/i.test(producto ?? '');
