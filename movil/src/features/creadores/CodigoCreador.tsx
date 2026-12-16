@@ -39,9 +39,9 @@ export function CodigoCreador() {
   return (
     <Tarjeta style={{ gap: space.md }}>
       <Text style={type.heading}>🎁 ¿Tienes un código?</Text>
-      {actual ? null : (
+      {actual ? <Text style={type.small}>Código {actual} aplicado: al suscribirte a Premium anual tendrás 5 € de descuento el primer año.</Text> : (
         <>
-          <Text style={type.small}>Si te ha recomendado Yococino alguien con un código, escríbelo aquí.</Text>
+          <Text style={type.small}>Si te ha recomendado Yococino alguien con un código, escríbelo aquí: tendrás 5 € de descuento el primer año de Premium anual.</Text>
           <View style={s.fila}>
             <Campo etiqueta="Código" grande={false} value={codigo} onChangeText={setCodigo} autoCapitalize="characters" autoCorrect={false} placeholder="Ej.: LUCIA" />
           </View>

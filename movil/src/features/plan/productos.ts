@@ -10,4 +10,12 @@ export const PLANES_TIENDA: Record<Periodo, { solo: string; conPeques: string; p
   anual: { solo: 'yococinopremiumyear', conPeques: 'yococinopequesyear', precio: 39.99, precioConPeques: 49.99 },
 };
 
+// Descuento por código de creador: solo Premium anual (sin Peques) y solo el primer año.
+// Google Play: oferta «creador» del plan yococinopremiumyear, con elegibilidad «la decide el desarrollador» y la etiqueta
+// rc-ignore-offer (para que RevenueCat no se la ponga a todo el mundo). App Store: oferta de códigos de oferta
+// para nuevos suscriptores con un código personalizado por creador (el mismo que su código de Yococino).
+export const OFERTA_CREADOR = 'creador';
+export const PRECIO_CREADOR = 34.99;
+export const APP_STORE_ID = '6828504877';
+
 export const euros = (n: number) => `${n.toFixed(2).replace('.', ',')} €`;

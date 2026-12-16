@@ -175,7 +175,7 @@
         ${cabecera}
         <p class="cr-peq" style="margin:0">Contrato aceptado el ${fecha(c.contrato_at)} · <a href="contrato.html" target="_blank">Ver contrato</a></p>
         <div class="cr-codigo"><div><span class="cr-peq">Tu código</span><br><b id="codigo">${esc(c.codigo)}</b></div><button class="boton claro" id="copiar" type="button">Copiar código</button></div>
-        <p class="cr-peq" style="margin:0">Quien escriba <b>${esc(c.codigo)}</b> al crear su cuenta en la app queda vinculado a ti. Ganas ${euros(5)} por cada persona con tu código que se suscriba al plan anual. Recuerda indicar que es publicidad (#publi).</p>
+        <p class="cr-peq" style="margin:0">Quien escriba <b>${esc(c.codigo)}</b> al crear su cuenta en la app queda vinculado a ti y tiene 5 € de descuento el primer año del plan anual. Ganas ${euros(5)} por cada persona con tu código que se suscriba al plan anual. Recuerda indicar que es publicidad (#publi).</p>
         ${aviso ? `<div class="cr-aviso ${esError ? 'error' : ''}">${esc(aviso)}</div>` : ''}
         <div class="cr-numeros">
           <div class="cr-num"><b>${r.usos}</b><span>cuentas con tu código</span></div>

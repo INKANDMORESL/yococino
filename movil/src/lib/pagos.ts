@@ -4,7 +4,7 @@
 // pagos-revenuecat), que es quien decide si la persona es premium.
 import { Linking, Platform } from 'react-native';
 import Purchases, { PRODUCT_CATEGORY, type PurchasesStoreProduct } from 'react-native-purchases';
-import { PLANES_TIENDA, SUSCRIPCION, type Periodo } from '../features/plan/productos';
+import { APP_STORE_ID, OFERTA_CREADOR, PLANES_TIENDA, SUSCRIPCION, type Periodo } from '../features/plan/productos';
 
 const clave = Platform.OS === 'android' ? process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY : process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY;
 export const pagosDisponibles = !!clave;
@@ -34,7 +34,7 @@ export async function cerrarPagos() {
   }
 }
 
-export type ResultadoCompra = 'ok' | 'cancelada' | 'no_disponible' | 'error';
+export type ResultadoCompra = 'ok' | 'cancelada' | 'no_disponible' | 'error' | 'tienda_abierta';
 
 const idPlan = (periodo: Periodo, conPeques: boolean) => {
   const p = PLANES_TIENDA[periodo];
@@ -57,6 +57,27 @@ export async function comprar(periodo: Periodo, conPeques: boolean, planActual?:
     const anterior = planActual?.split(':')[0] === SUSCRIPCION ? planActual : null;
     const cambio = Platform.OS === 'android' && anterior && anterior !== producto.identifier ? { oldProductIdentifier: anterior } : null;
     const { customerInfo } = await Purchases.purchaseStoreProduct(producto, cambio);
+    return customerInfo.entitlements.active.premium ? 'ok' : 'error';
+  } catch (e) {
+    if ((e as { userCancelled?: boolean })?.userCancelled) return 'cancelada';
+    return 'error';
+  }
+}
+
+// Primer año de Premium anual con el descuento del código de creador.
+// Android: se compra la oferta «creador» del plan anual. iPhone: se abre el App Store con el código ya escrito
+// (código de oferta de Apple); al volver a la app se comprueba si ya es premium.
+export async function comprarConCodigo(codigo: string): Promise<ResultadoCompra> {
+  if (!configurado) return 'no_disponible';
+  try {
+    if (Platform.OS === 'ios') {
+      await Linking.openURL(`https://apps.apple.com/redeem?ctx=offercodes&id=${APP_STORE_ID}&code=${encodeURIComponent(codigo)}`);
+      return 'tienda_abierta';
+    }
+    const producto = await productoDe(PLANES_TIENDA.anual.solo);
+    const opcion = producto?.subscriptionOptions?.find((o) => o.id.split(':').pop() === OFERTA_CREADOR);
+    if (!opcion) return 'no_disponible';
+    const { customerInfo } = await Purchases.purchaseSubscriptionOption(opcion);
     return customerInfo.entitlements.active.premium ? 'ok' : 'error';
   } catch (e) {
     if ((e as { userCancelled?: boolean })?.userCancelled) return 'cancelada';

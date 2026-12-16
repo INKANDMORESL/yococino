@@ -19,7 +19,7 @@ Versión 1.2.0 lanzada y aprobada el 14/12/2026 (Android e iPhone) con:
 - Actividad física: días, lugar y nivel en la encuesta y en Perfil; plan semanal adaptado a la edad, ejercicios con animación y vídeo, retos y logros; tarjeta en Inicio y en Progreso.
 
 Versión 1.3 (en preparación; lo de pantallas ya ha llegado con actualización rápida):
-- Código de creador: casilla al crear la cuenta y en Perfil (7 primeros días); sin días de prueba de más.
+- Código de creador: casilla al crear la cuenta y en Perfil (7 primeros días); sin días de prueba de más. Da 5 € de descuento el primer año de Premium anual (sin Peques): oferta «creador» en Google Play y código de oferta de Apple por creador (pendiente: crearlos en las tiendas; la parte de la app aún no ha llegado a los móviles).
 - Lista de la compra: «Hoy» solo con lo que queda por cocinar hoy; «Próximos 3 días» y «Próximos 7 días» empiezan mañana (sin hoy). Lo que ya ha pasado (su hora + 1 h) o está hecho no se compra.
 - «Organiza tu semana»: las comidas de hoy que ya han pasado no cuentan, no se pueden marcar como fuera y no se proponen para aprovechar (esto último ya funciona desde el servidor).
 

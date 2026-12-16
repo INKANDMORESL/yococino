@@ -1,13 +1,13 @@
 // Suscripción: qué incluye y cuánto cuesta. Los pagos (App Store / Google Play) se conectarán más adelante.
 import { EnlaceLegal } from '../src/features/cuenta/Legal';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Aparecer, Aviso, Boton, Casilla } from '../src/components';
-import { PLANES_TIENDA, euros } from '../src/features/plan/productos';
+import { PLANES_TIENDA, PRECIO_CREADOR, euros } from '../src/features/plan/productos';
 import { cargarPlan, diasRestantes, usePlan, type Plan } from '../src/features/plan/plan';
-import { comprar, gestionarSuscripcion, pagosDisponibles, restaurarCompras } from '../src/lib/pagos';
+import { comprar, comprarConCodigo, gestionarSuscripcion, pagosDisponibles, restaurarCompras } from '../src/lib/pagos';
 import { supabase } from '../src/lib/supabase';
 import { volver } from '../src/lib/volver';
 import { colors, radius, shadow, space, type } from '../src/theme';
@@ -50,6 +50,15 @@ export default function Suscripcion() {
   const plan = planNuevo ?? planInicial;
   const [mia, setMia] = useState<MiSuscripcion | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [codigo, setCodigo] = useState<string | null>(null);
+  const esperandoTienda = useRef(false);
+  useEffect(() => {
+    supabase
+      .from('profiles')
+      .select('codigo_creador')
+      .maybeSingle()
+      .then(({ data }) => setCodigo((data as { codigo_creador?: string | null } | null)?.codigo_creador ?? null));
+  }, []);
   useEffect(() => {
     supabase
       .from('suscripciones')
@@ -60,6 +69,10 @@ export default function Suscripcion() {
 
   const tras = async (r: Awaited<ReturnType<typeof comprar>>) => {
     if (r === 'cancelada') return;
+    if (r === 'tienda_abierta') {
+      esperandoTienda.current = true;
+      return setAviso('Termina la compra en el App Store (el código ya va escrito) y vuelve aquí: se activará sola.');
+    }
     if (r === 'no_disponible') return setAviso('La tienda aún no está lista. Vuelve a intentarlo en un rato.');
     if (r === 'error') return setAviso('No se ha podido completar el pago. Si te ha llegado el cobro, se activará solo en unos minutos; si no, vuelve a intentarlo.');
     setAviso('¡Gracias! Activando tu suscripción…');
@@ -74,7 +87,7 @@ export default function Suscripcion() {
     setOcupado(true);
     setAviso(null);
     try {
-      await tras(await comprar(elegido, conPeques, mia?.producto));
+      await tras(await (conDescuento && codigo ? comprarConCodigo(codigo) : comprar(elegido, conPeques, mia?.producto)));
     } finally {
       setOcupado(false);
     }
@@ -106,7 +119,25 @@ export default function Suscripcion() {
   const [elegido, setElegido] = useState<'anual' | 'mensual'>('anual');
   const [conPeques, setConPeques] = useState(false);
   const tienda = PLANES_TIENDA[elegido];
-  const total = conPeques ? tienda.precioConPeques : tienda.precio;
+  // Descuento del código de creador: primer año de Premium anual (sin Peques), solo para quien nunca se ha suscrito.
+  const codigoValeAqui = !!codigo && !mia && plan?.estado !== 'premium';
+  const conDescuento = codigoValeAqui && elegido === 'anual' && !conPeques;
+  const total = conDescuento ? PRECIO_CREADOR : conPeques ? tienda.precioConPeques : tienda.precio;
+  // iPhone: al volver del App Store tras canjear el código, se comprueba si ya es premium.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (estado) => {
+      if (estado !== 'active' || !esperandoTienda.current) return;
+      esperandoTienda.current = false;
+      setAviso('Comprobando tu suscripción…');
+      esperarPremium().then((p) => {
+        if (p) {
+          setPlanNuevo(p);
+          setAviso('¡Listo! Ya tienes Yococino completo.');
+        } else setAviso('Si has terminado la compra, tu suscripción se activará en unos minutos.');
+      });
+    });
+    return () => sub.remove();
+  }, []);
   const quedan = diasRestantes(plan);
 
   return (
@@ -157,10 +188,11 @@ export default function Suscripcion() {
                       </View>
                     ) : null}
                   </View>
-                  <Text style={type.small}>{p.detalle}</Text>
+                  <Text style={type.small}>{p.clave === 'anual' && codigoValeAqui ? `Primer año con el código ${codigo}` : p.detalle}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={s.planPrecio}>{p.precio}</Text>
+                  {p.clave === 'anual' && codigoValeAqui ? <Text style={s.tachado}>{p.precio}</Text> : null}
+                  <Text style={s.planPrecio}>{p.clave === 'anual' && codigoValeAqui ? euros(PRECIO_CREADOR) : p.precio}</Text>
                   <Text style={type.small}>{p.periodo}</Text>
                 </View>
               </Pressable>
@@ -170,10 +202,14 @@ export default function Suscripcion() {
             <Casilla marcada={conPeques} onPress={() => setConPeques(!conPeques)}>
               Añadir Peques: versión para niños de cada receta ({elegido === 'anual' ? '+10 € al año' : '+1 € al mes'})
             </Casilla>
+            {codigoValeAqui && elegido === 'anual' && conPeques ? (
+              <Text style={type.small}>El descuento del código {codigo} es solo para Premium anual sin Peques.</Text>
+            ) : null}
           </View>
           <Text style={[type.small, { textAlign: 'center' }]}>
             Suscripción con renovación automática: «Yococino Premium» (o «Premium + Peques»), {elegido === 'anual' ? '1 año' : '1 mes'} por{' '}
-            {euros(total)}. Se cobra al confirmar la compra y se renueva cada {elegido === 'anual' ? 'año' : 'mes'} al mismo precio, salvo que la
+            {euros(total)}. Se cobra al confirmar la compra y se renueva cada {elegido === 'anual' ? 'año' : 'mes'}{' '}
+            {conDescuento ? `por ${euros(tienda.precio)} (el descuento es solo el primer año)` : 'al mismo precio'}, salvo que la
             canceles al menos 24 horas antes de que termine el periodo, desde los ajustes de tu cuenta de {Platform.OS === 'ios' ? 'App Store' : 'Google Play'}.
           </Text>
           <Text style={[type.small, { textAlign: 'center' }]}>
@@ -184,7 +220,7 @@ export default function Suscripcion() {
         {aviso ? <Aviso tono="hoja" texto={aviso} /> : null}
         {plan?.estado !== 'premium' ? (
           <Boton
-            texto={ocupado ? 'Un momento…' : `Suscribirme por ${euros(total)} ${elegido === 'anual' ? 'al año' : 'al mes'}`}
+            texto={ocupado ? 'Un momento…' : `Suscribirme por ${euros(total)} ${conDescuento ? 'el primer año' : elegido === 'anual' ? 'al año' : 'al mes'}`}
             onPress={suscribirme}
             desactivado={ocupado}
           />
@@ -231,6 +267,7 @@ const s = StyleSheet.create({
   planFila: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
   planNombre: { fontSize: 18, fontWeight: '800', color: colors.ink },
   planPrecio: { fontSize: 22, fontWeight: '800', color: colors.ink },
+  tachado: { fontSize: 14, color: colors.muted, textDecorationLine: 'line-through' },
   etiqueta: { backgroundColor: colors.lemon, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   etiquetaTexto: { fontSize: 12, fontWeight: '800', color: colors.ink },
   enlace: { alignSelf: 'center', padding: space.md },
