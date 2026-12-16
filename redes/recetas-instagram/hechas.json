@@ -124,5 +124,12 @@
     "nombre": "Pollo al chilindrón",
     "grupo": "carne",
     "metricool": 467363260
+  },
+  {
+    "fecha": "2026-12-16",
+    "receta": 1797,
+    "nombre": "Garbanzos con espinacas y patata",
+    "grupo": "legumbres",
+    "metricool": 470841344
   }
 ]
