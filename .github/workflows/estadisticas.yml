@@ -18,7 +18,7 @@ jobs:
           sql() { jq -n --arg q "$1" '{query: $q, read_only: true}' > q.json; curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data @q.json; }
           sql "
           with cli as (select u.id, u.created_at from auth.users u where not exists (select 1 from public.admins a where a.user_id = u.id)),
-          acc as (select a.user_id, greatest(a.ultimo, u.last_sign_in_at) as ultimo from public.ultimos_accesos() a join auth.users u on u.id = a.user_id)
+          acc as (select u.id as user_id, greatest(u.last_sign_in_at, (select max(greatest(s.created_at, s.updated_at)) from auth.sessions s where s.user_id = u.id)) as ultimo from auth.users u)
           select json_build_object(
             'cuentas', (select count(*) from cli),
             'cuentas_7d', (select count(*) from cli where created_at > now() - interval '7 days'),
