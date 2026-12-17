@@ -33,7 +33,8 @@ jobs:
             npm install --no-audit --no-fund > instalar.txt 2>&1 && exit 0
             sleep 15
           done
-          echo "::error title=Instalar dependencias::$(grep -iE 'npm (error|ERR)' instalar.txt | head -n 8 | tr '\n' ' ' | cut -c1-900)"
+          grep -iE 'npm (error|ERR)' instalar.txt | head -n 40
+          echo "::error title=Instalar dependencias::$(grep -iE 'peer|conflict|Could not resolve' instalar.txt | head -n 8 | tr '\n' ' ' | cut -c1-900)"
           exit 1
 
       - name: Comprobar versiones compatibles con Expo
