@@ -1,0 +1,53 @@
+{
+  "cuentas": 57,
+  "cuentas_7d": 22,
+  "cuentas_30d": 26,
+  "encuesta_hecha": 48,
+  "activos_24h": 13,
+  "activos_7d": 25,
+  "activos_30d": 33,
+  "pruebas_en_curso": 17,
+  "suscripciones_pago": 3,
+  "suscripciones_anuales": 1,
+  "regaladas": 3,
+  "personas_marcan_hecho_7d": 1,
+  "comidas_hechas_7d": 1,
+  "comidas_hechas_30d": 15,
+  "favoritas_30d": 11,
+  "recetas_importadas_30d": 0,
+  "actividad_7d": 1,
+  "ia_7d": {
+    "menu": 104
+  },
+  "personas_ia_7d": 23,
+  "altas_por_dia_14d": {
+    "2026-12-04": 1,
+    "2026-12-13": 1,
+    "2026-12-14": 4,
+    "2026-12-15": 2,
+    "2026-12-16": 5,
+    "2026-12-17": 10
+  },
+  "uso_7d": null,
+  "uso_7d_anterior": null,
+  "personas_con_uso_7d": 0,
+  "dias_con_uso_por_persona_7d": null,
+  "altas_semana_pasada_volvieron": {
+    "altas": 1,
+    "volvieron_otro_dia": 0
+  },
+  "pruebas_terminadas_30d": {
+    "terminadas": 8,
+    "pagan": 0
+  },
+  "cancelaciones_activas": 0,
+  "activos_por_dia_14d": {
+    "2026-12-04": 1,
+    "2026-12-05": 1,
+    "2026-12-06": 1,
+    "2026-12-08": 1,
+    "2026-12-09": 1,
+    "2026-12-16": 1
+  },
+  "generado": "2026-12-17T23:11:53+01:00"
+}
