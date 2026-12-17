@@ -1,0 +1,47 @@
+# Números de uso de la app (solo totales, sin datos de nadie): cuentas, actividad, pruebas, suscripciones y uso
+# de cada función. Se lanza a mano y deja el resumen en el registro de la ejecución. Solo lectura.
+name: Estadísticas de uso
+
+on:
+  workflow_dispatch:
+
+jobs:
+  estadisticas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Calcular
+        run: |
+          sql() { jq -n --arg q "$1" '{query: $q, read_only: true}' > q.json; curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data @q.json; }
+          sql "
+          with cli as (select u.id, u.created_at from auth.users u where not exists (select 1 from public.admins a where a.user_id = u.id)),
+          acc as (select a.user_id, greatest(a.ultimo, u.last_sign_in_at) as ultimo from public.ultimos_accesos() a join auth.users u on u.id = a.user_id)
+          select json_build_object(
+            'cuentas', (select count(*) from cli),
+            'cuentas_7d', (select count(*) from cli where created_at > now() - interval '7 days'),
+            'cuentas_30d', (select count(*) from cli where created_at > now() - interval '30 days'),
+            'encuesta_hecha', (select count(*) from public.profiles p join cli on cli.id = p.id where p.encuesta_completada_at is not null),
+            'activos_24h', (select count(*) from acc join cli on cli.id = acc.user_id where acc.ultimo > now() - interval '1 day'),
+            'activos_7d', (select count(*) from acc join cli on cli.id = acc.user_id where acc.ultimo > now() - interval '7 days'),
+            'activos_30d', (select count(*) from acc join cli on cli.id = acc.user_id where acc.ultimo > now() - interval '30 days'),
+            'pruebas_en_curso', (select count(*) from public.pruebas pr join cli on cli.id = pr.user_id where pr.inicio > now() - interval '7 days'),
+            'suscripciones_pago', (select count(*) from public.suscripciones s join cli on cli.id = s.user_id where s.activa_hasta > now() and coalesce(s.producto,'') <> 'regalo' and coalesce(s.entorno,'') <> 'SANDBOX'),
+            'suscripciones_anuales', (select count(*) from public.suscripciones s join cli on cli.id = s.user_id where s.activa_hasta > now() and coalesce(s.producto,'') <> 'regalo' and coalesce(s.entorno,'') <> 'SANDBOX' and s.plan_anual),
+            'regaladas', (select count(*) from public.suscripciones s join cli on cli.id = s.user_id where s.activa_hasta > now() and s.producto = 'regalo'),
+            'personas_marcan_hecho_7d', (select count(distinct c.user_id) from public.comidas c join cli on cli.id = c.user_id where c.hecha and c.hecha_at > now() - interval '7 days'),
+            'comidas_hechas_7d', (select count(*) from public.comidas c join cli on cli.id = c.user_id where c.hecha and c.hecha_at > now() - interval '7 days'),
+            'comidas_hechas_30d', (select count(*) from public.comidas c join cli on cli.id = c.user_id where c.hecha and c.hecha_at > now() - interval '30 days'),
+            'favoritas_30d', (select count(*) from public.favoritas f join cli on cli.id = f.user_id where f.created_at > now() - interval '30 days'),
+            'recetas_importadas_30d', (select count(*) from public.mis_recetas m join cli on cli.id = m.user_id where m.created_at > now() - interval '30 days'),
+            'actividad_7d', (select count(*) from public.actividad_hecha x join cli on cli.id = x.user_id where x.created_at > now() - interval '7 days'),
+            'ia_7d', (select json_object_agg(tipo, n) from (select tipo, count(*) n from public.usos_ia i join cli on cli.id = i.user_id where i.created_at > now() - interval '7 days' group by tipo order by 2 desc) t),
+            'personas_ia_7d', (select count(distinct i.user_id) from public.usos_ia i join cli on cli.id = i.user_id where i.created_at > now() - interval '7 days'),
+            'altas_por_dia_14d', (select json_object_agg(d, n) from (select (created_at at time zone 'Europe/Madrid')::date d, count(*) n from cli where created_at > now() - interval '14 days' group by 1 order by 1) t),
+            'activos_por_dia_14d', (select json_object_agg(d, n) from (select (c.hecha_at at time zone 'Europe/Madrid')::date d, count(distinct c.user_id) n from public.comidas c join cli on cli.id = c.user_id where c.hecha and c.hecha_at > now() - interval '14 days' group by 1 order by 1) t)
+          ) as datos" > r.json
+          jq . r.json
+          jq -c '.[0].datos // .' r.json > datos.json
+          echo "::notice title=Uso::$(cat datos.json)"
