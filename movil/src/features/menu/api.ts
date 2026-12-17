@@ -1,5 +1,6 @@
 // Lectura y escritura del menú en Supabase.
 import { FunctionsHttpError } from '@supabase/supabase-js';
+import { apuntarUso } from '../../lib/uso';
 import { router } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import type { Comida, Receta } from './tipos';
@@ -42,6 +43,7 @@ export async function cargarReceta(id: number): Promise<Receta> {
 }
 
 export async function marcarHecha(id: number, hecha: boolean): Promise<void> {
+  if (hecha) apuntarUso('comida_hecha');
   const { error } = await supabase
     .from('comidas')
     .update({ hecha, hecha_at: hecha ? new Date().toISOString() : null })

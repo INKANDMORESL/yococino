@@ -2,6 +2,7 @@
 // Lo que ya ha pasado hoy (su hora + 1 h) o está hecho no entra (features/menu/pasada.ts).
 // Con «Recetas de la lista» se eligen qué recetas del menú entran en la compra.
 import { useFocusEffect } from 'expo-router';
+import { apuntarUso } from '../../src/lib/uso';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -110,6 +111,7 @@ export default function Compra() {
     if (marcado) nuevo.add(a.clave);
     else nuevo.delete(a.clave);
     setMarcas(nuevo);
+    if (marcado) apuntarUso('compra_marcar');
     try {
       await guardarMarca(sesion.user.id, a.clave, marcado);
     } catch (e) {

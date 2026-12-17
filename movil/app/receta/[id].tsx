@@ -17,6 +17,7 @@ import { compartirConFoto, compartirReceta } from '../../src/features/menu/compa
 import { TarjetaCompartir } from '../../src/features/menu/TarjetaCompartir';
 import Svg, { Path } from 'react-native-svg';
 import { Peques } from '../../src/features/menu/Peques';
+import { apuntarUso } from '../../src/lib/uso';
 import { anadirNoMeGusta, cambiarFavorita, esFavorita, pequesEnCasa } from '../../src/features/perfil/api';
 import { useAuth } from '../../src/lib/auth';
 import { volver } from '../../src/lib/volver';
@@ -190,6 +191,7 @@ function FichaReceta() {
   const iniciar = (paso: number, segundos: number) => {
     avisados.current.delete(paso);
     avisarAlTerminar(`${id}-${paso}`, segundos, nombreReceta, paso + 1);
+    apuntarUso('temporizador');
     setAhora(Date.now());
     setTemporizadores(new Map(temporizadores).set(paso, { total: segundos, fin: Date.now() + segundos * 1000, restante: segundos, terminado: false }));
   };
@@ -288,6 +290,7 @@ function FichaReceta() {
     setFavorita(nueva);
     try {
       await cambiarFavorita(sesion.user.id, receta.id, nueva);
+      if (nueva) apuntarUso('favorita');
     } catch (e) {
       setFavorita(!nueva);
       setError(e instanceof Error ? e.message : 'No se ha podido guardar.');
@@ -812,7 +815,7 @@ function FichaReceta() {
                 setCompartiendo(true);
                 return;
               }
-              compartirReceta(vista)
+              (apuntarUso('compartir_receta'), compartirReceta(vista))
                 .then((r) => r === 'copiada' && setAvisoCompartir('Receta copiada. Pégala donde quieras para enviarla.'))
                 .catch(() => {});
             }}
@@ -852,7 +855,7 @@ function FichaReceta() {
             listo={() =>
               // Un momento para que se pinte la foto antes de capturarla.
               setTimeout(() => {
-                compartirConFoto(tarjeta, vista)
+                (apuntarUso('compartir_foto'), compartirConFoto(tarjeta, vista))
                   .catch(() => compartirReceta(vista).catch(() => {}))
                   .finally(() => setCompartiendo(false));
               }, 150)

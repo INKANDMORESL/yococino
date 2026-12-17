@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -10,11 +10,24 @@ import { AuthProvider, useAuth } from '../src/lib/auth';
 import { useAbrirAviso } from '../src/lib/abrirAviso';
 import { limpiarEnDirecto } from '../src/lib/temporizadorEnDirecto';
 import { colors } from '../src/theme';
+import { apuntarUso, pantallaDeRuta } from '../src/lib/uso';
 
 // Animación del logo al abrir la app, hasta saber si hay sesión (Inicio se va cargando por detrás).
 function AnimacionArranque() {
   const { cargando } = useAuth();
   return <Arranque listo={!cargando} />;
+}
+
+// Cuenta cada pantalla que se abre (solo su nombre), con sesión iniciada.
+function MedirPantallas() {
+  const ruta = usePathname();
+  const { sesion } = useAuth();
+  useEffect(() => {
+    if (!sesion) return;
+    const p = pantallaDeRuta(ruta);
+    if (p) apuntarUso(p);
+  }, [ruta, sesion]);
+  return null;
 }
 
 export default function Layout() {
@@ -56,6 +69,7 @@ export default function Layout() {
           </Stack>
           </Marco>
           <AnimacionArranque />
+          <MedirPantallas />
         </EncuestaProvider>
       </AuthProvider>
     </SafeAreaProvider>

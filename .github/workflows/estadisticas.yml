@@ -1,9 +1,15 @@
-# Números de uso de la app (solo totales, sin datos de nadie): cuentas, actividad, pruebas, suscripciones y uso
-# de cada función. Se lanza a mano y deja el resumen en el registro de la ejecución. Solo lectura.
+# Números de uso de la app (solo totales, sin datos de nadie): cuentas, actividad, pruebas, suscripciones, uso de
+# cada pantalla y función, retención y conversión. Solo lectura en la base de datos. Cada lunes (y a mano) guarda el
+# resultado en informes/uso/AAAA-MM-DD.json, que lee la tarea programada de Claude para el resumen semanal.
 name: Estadísticas de uso
 
 on:
+  schedule:
+    - cron: '17 6 * * 1'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   estadisticas:
@@ -13,6 +19,7 @@ jobs:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
+      - uses: actions/checkout@v4
       - name: Calcular
         run: |
           sql() { jq -n --arg q "$1" '{query: $q, read_only: true}' > q.json; curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data @q.json; }
@@ -40,8 +47,23 @@ jobs:
             'ia_7d', (select json_object_agg(tipo, n) from (select tipo, count(*) n from public.usos_ia i join cli on cli.id = i.user_id where i.created_at > now() - interval '7 days' group by tipo order by 2 desc) t),
             'personas_ia_7d', (select count(distinct i.user_id) from public.usos_ia i join cli on cli.id = i.user_id where i.created_at > now() - interval '7 days'),
             'altas_por_dia_14d', (select json_object_agg(d, n) from (select (created_at at time zone 'Europe/Madrid')::date d, count(*) n from cli where created_at > now() - interval '14 days' group by 1 order by 1) t),
+            'uso_7d', (select json_object_agg(evento, json_build_object('personas', p, 'veces', v)) from (select evento, count(distinct x.user_id) p, sum(veces) v from public.uso_app x join cli on cli.id = x.user_id where x.dia > (now() at time zone 'Europe/Madrid')::date - 7 group by evento order by 2 desc) t),
+            'uso_7d_anterior', (select json_object_agg(evento, json_build_object('personas', p, 'veces', v)) from (select evento, count(distinct x.user_id) p, sum(veces) v from public.uso_app x join cli on cli.id = x.user_id where x.dia > (now() at time zone 'Europe/Madrid')::date - 14 and x.dia <= (now() at time zone 'Europe/Madrid')::date - 7 group by evento order by 2 desc) t),
+            'personas_con_uso_7d', (select count(distinct x.user_id) from public.uso_app x join cli on cli.id = x.user_id where x.dia > (now() at time zone 'Europe/Madrid')::date - 7),
+            'dias_con_uso_por_persona_7d', (select json_object_agg(d, n) from (select d, count(*) n from (select x.user_id, count(distinct x.dia) d from public.uso_app x join cli on cli.id = x.user_id where x.dia > (now() at time zone 'Europe/Madrid')::date - 7 group by 1) q group by d order by d) t),
+            'altas_semana_pasada_volvieron', (select json_build_object('altas', count(*), 'volvieron_otro_dia', count(*) filter (where exists (select 1 from public.uso_app x where x.user_id = cli.id and x.dia > (cli.created_at at time zone 'Europe/Madrid')::date))) from cli where cli.created_at > now() - interval '14 days' and cli.created_at <= now() - interval '7 days'),
+            'pruebas_terminadas_30d', (select json_build_object('terminadas', count(*), 'pagan', count(*) filter (where exists (select 1 from public.suscripciones s where s.user_id = pr.user_id and coalesce(s.producto,'') <> 'regalo' and coalesce(s.entorno,'') <> 'SANDBOX' and s.activa_hasta > now()))) from public.pruebas pr join cli on cli.id = pr.user_id where pr.inicio <= now() - interval '7 days' and pr.inicio > now() - interval '37 days'),
+            'cancelaciones_activas', (select count(*) from public.suscripciones s join cli on cli.id = s.user_id where s.activa_hasta > now() and coalesce(s.producto,'') <> 'regalo' and coalesce(s.entorno,'') <> 'SANDBOX' and s.cancelada),
             'activos_por_dia_14d', (select json_object_agg(d, n) from (select (c.hecha_at at time zone 'Europe/Madrid')::date d, count(distinct c.user_id) n from public.comidas c join cli on cli.id = c.user_id where c.hecha and c.hecha_at > now() - interval '14 days' group by 1 order by 1) t)
           ) as datos" > r.json
           jq . r.json
           jq -c '.[0].datos // .' r.json > datos.json
           echo "::notice title=Uso::$(cat datos.json)"
+          jq -e 'has("cuentas")' datos.json > /dev/null || { echo "::error title=Uso::La consulta ha fallado."; exit 1; }
+          mkdir -p informes/uso
+          F="informes/uso/$(TZ=Europe/Madrid date +%F).json"
+          jq --arg f "$(TZ=Europe/Madrid date -Iseconds)" '. + {generado: $f}' datos.json > "$F"
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add informes/uso
+          git diff --cached --quiet || { git commit -m "Estadísticas de uso: $F" && git pull --rebase -q && git push; }

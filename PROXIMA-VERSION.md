@@ -28,3 +28,5 @@ Al lanzarla:
 2. «App Android» y «App iPhone» en GitHub Actions.
 3. Android: Producción → nueva versión con el .aab nuevo. iPhone: nueva versión en App Store Connect con la compilación nueva.
 Nada de actualizaciones rápidas (OTA) mientras haya una versión en revisión: llegarían también a los revisores.
+
+- Medición de uso (pantallas y funciones) pendiente de actualización rápida.
