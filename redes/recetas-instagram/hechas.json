@@ -131,5 +131,12 @@
     "nombre": "Garbanzos con espinacas y patata",
     "grupo": "legumbres",
     "metricool": 470841344
+  },
+  {
+    "fecha": "2026-12-18",
+    "receta": 725,
+    "nombre": "Bacalao al horno con patata y tomate",
+    "grupo": "pescado",
+    "metricool": 474177662
   }
 ]
