@@ -138,5 +138,12 @@
     "nombre": "Bacalao al horno con patata y tomate",
     "grupo": "pescado",
     "metricool": 474177662
+  },
+  {
+    "fecha": "2026-12-20",
+    "receta": 232,
+    "nombre": "Paella valenciana",
+    "grupo": "carne",
+    "metricool": 476803409
   }
 ]
