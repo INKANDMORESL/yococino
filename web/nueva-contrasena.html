@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Nueva contraseña · Yococino</title>
+  <link rel="icon" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css?v=7">
+  <style>
+    .clave { max-width: 460px; margin: 0 auto; padding: 48px 20px 72px; text-align: center; }
+    .clave .icono { font-size: 60px; line-height: 1; }
+    .clave form { display: grid; gap: 14px; text-align: left; margin-top: 20px; }
+    .clave label { font-weight: 700; font-size: 15px; display: grid; gap: 6px; }
+    .clave input { font: inherit; padding: 14px 16px; border-radius: 16px; border: 1.5px solid #E4E1D8; background: #fff; }
+    .clave button, .clave .boton-app { display: inline-block; margin-top: 8px; padding: 16px 28px; border-radius: 999px; background: #4D6B3C; color: #fff; font-weight: 700; text-decoration: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; text-align: center; }
+    .clave button[disabled] { opacity: .6; }
+    .clave .error { background: #F6E3E1; border-radius: 16px; padding: 12px 16px; }
+    .clave .peq { font-size: 15px; opacity: .8; margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <header><div class="contenedor"><a class="marca" href="index.html"><img src="icono.png" alt=""><span><span class="yo">yo</span><span class="cocino">cocino</span></span></a></div></header>
+  <main class="clave">
+    <div id="cargando"><p>Comprobando el enlace…</p></div>
+
+    <div id="formulario" hidden>
+      <div class="icono">🔑</div>
+      <h1>Pon tu nueva contraseña</h1>
+      <form id="f">
+        <label>Nueva contraseña<input type="password" id="c1" minlength="8" autocomplete="new-password" required></label>
+        <label>Repítela<input type="password" id="c2" minlength="8" autocomplete="new-password" required></label>
+        <div class="error" id="aviso" hidden></div>
+        <button type="submit" id="guardar">Guardar contraseña</button>
+      </form>
+    </div>
+
+    <div id="hecho" hidden>
+      <div class="icono">✅</div>
+      <h1>Contraseña cambiada</h1>
+      <p>Ya puedes entrar en la app de Yococino con tu email y tu nueva contraseña.</p>
+      <a class="boton-app" href="yococino://entrar">Abrir Yococino</a>
+      <p class="peq">Si estás en otro dispositivo, abre la app en tu móvil y pulsa «Entrar».</p>
+    </div>
+
+    <div id="fallo" hidden>
+      <div class="icono">⏳</div>
+      <h1>Este enlace ya no vale</h1>
+      <p>Puede que ya lo hayas usado, que haya caducado o que hayas pedido otro después (solo vale el último). Pide uno nuevo desde la app: Entrar → «¿Has olvidado tu contraseña?».</p>
+      <a class="boton-app" href="yococino://recuperar">Abrir Yococino</a>
+    </div>
+  </main>
+  <script src="config.js?v=1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+  <script>
+    (function () {
+      var ver = function (id) { ['cargando', 'formulario', 'hecho', 'fallo'].forEach(function (x) { document.getElementById(x).hidden = x !== id; }); };
+      var cfg = window.YOCOCINO;
+      var q = new URLSearchParams(location.search);
+      var token = q.get('token_hash');
+      if (!cfg || !window.supabase || !token || (q.get('type') && q.get('type') !== 'recovery')) return ver('fallo');
+      var sb = window.supabase.createClient(cfg.url, cfg.clave, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+      sb.auth.verifyOtp({ token_hash: token, type: 'recovery' }).then(function (r) {
+        if (r.error || !r.data || !r.data.session) return ver('fallo');
+        history.replaceState(null, '', location.pathname);
+        ver('formulario');
+      }, function () { ver('fallo'); });
+      document.getElementById('f').onsubmit = function (ev) {
+        ev.preventDefault();
+        var c1 = document.getElementById('c1').value, c2 = document.getElementById('c2').value;
+        var aviso = document.getElementById('aviso');
+        var error = function (t) { aviso.textContent = t; aviso.hidden = false; };
+        aviso.hidden = true;
+        if (c1.length < 8) return error('Usa al menos 8 caracteres.');
+        if (c1 !== c2) return error('Las dos contraseñas no coinciden.');
+        var b = document.getElementById('guardar'); b.disabled = true;
+        sb.auth.updateUser({ password: c1 }).then(function (r) {
+          b.disabled = false;
+          if (r.error) {
+            var m = r.error.message || '';
+            if (/same|different/i.test(m)) return error('La nueva contraseña tiene que ser distinta de la anterior.');
+            if (/weak|short|characters/i.test(m)) return error('La contraseña es demasiado sencilla. Usa al menos 8 caracteres.');
+            return error('No se ha podido guardar. Inténtalo de nuevo en un momento.');
+          }
+          sb.auth.signOut().catch(function () {});
+          ver('hecho');
+        }, function () { b.disabled = false; error('No hay conexión. Inténtalo de nuevo.'); });
+      };
+    })();
+  </script>
+</body>
+</html>

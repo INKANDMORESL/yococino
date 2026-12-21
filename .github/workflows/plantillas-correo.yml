@@ -1,0 +1,26 @@
+# Sube a Supabase las plantillas de correo de supabase/plantillas/ (de momento, la de recuperar la contraseña, que lleva
+# a https://yococino.app/nueva-contrasena.html con token_hash y funciona en cualquier móvil o navegador).
+name: Plantillas de correo
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['supabase/plantillas/**']
+
+jobs:
+  plantillas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Subir
+        run: |
+          jq -n --rawfile c supabase/plantillas/recuperar.html '{mailer_subjects_recovery: "Cambia tu contraseña de Yococino", mailer_templates_recovery_content: $c}' > cuerpo.json
+          code=$(curl -sS -o r.json -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data @cuerpo.json)
+          if [ "$code" -ge 300 ]; then echo "::error title=Plantillas::Supabase respondió $code: $(head -c 300 r.json)"; exit 1; fi
+          jq -r '.mailer_subjects_recovery' r.json
+          jq -r '.mailer_templates_recovery_content' r.json | grep -q 'nueva-contrasena.html' && echo "::notice title=Plantillas::Plantilla de recuperar contraseña actualizada"

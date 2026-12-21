@@ -44,6 +44,8 @@ export function mensajeError(e: unknown): string {
   if (/provider is not enabled|unsupported provider/i.test(m)) return 'Este acceso aún no está activado. De momento, usa tu email.';
   if (/network|fetch/i.test(m)) return 'No hay conexión. Revisa tu Internet e inténtalo de nuevo.';
   if (/rate limit/i.test(m)) return 'Demasiados intentos seguidos. Espera un minuto y vuelve a probar.';
+  if (/only request this after|security purposes/i.test(m)) return 'Ya te hemos enviado un enlace hace un momento. Mira tu correo (y la carpeta de spam) o espera un minuto para pedir otro.';
+  if (/error sending|smtp/i.test(m)) return 'No hemos podido enviar el correo ahora mismo. Inténtalo de nuevo en unos minutos.';
   return 'Algo no ha ido bien. Inténtalo de nuevo en un momento.';
 }
 

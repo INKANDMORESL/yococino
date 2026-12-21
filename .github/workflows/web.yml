@@ -31,6 +31,7 @@ jobs:
           if [ -z "$URL" ] || [ -z "$CLAVE" ]; then echo "::error title=Panel::Faltan las variables SUPABASE_URL y SUPABASE_ANON_KEY"; exit 1; fi
           printf 'window.YOCOCINO = { url: %s, clave: %s };\n' "$(jq -Rn --arg v "$URL" '$v')" "$(jq -Rn --arg v "$CLAVE" '$v')" > panel/config.js
           cp panel/config.js web/creadores/config.js
+          cp panel/config.js web/config.js
 
       - uses: actions/setup-node@v4
         with:
