@@ -177,7 +177,7 @@
       const contar = async () => {
         try {
           const n = await pedir('ofertaNavidad');
-          info.textContent = `Se envía solo a quien aceptó promociones y no es premium. Pendientes: ${n.pendientes} · ya enviados: ${n.enviados}.${n.remitente ? '' : ' Falta el remitente propio (secreto AVISOS_REMITENTE en Supabase): sin él no se puede enviar.'}`;
+          info.textContent = `Se envía solo a quien aceptó promociones y nunca ha tenido suscripción (nadie premium, con regalo ni administrador). Pendientes: ${n.pendientes} · ya enviados: ${n.enviados}.${n.remitente ? '' : ' Falta el remitente propio (secreto AVISOS_REMITENTE en Supabase): sin él no se puede enviar.'}`;
           boton.disabled = !n.pendientes || !n.remitente;
           boton.dataset.n = n.pendientes;
         } catch (e) {

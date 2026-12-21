@@ -632,7 +632,7 @@ const acciones: Record<string, (admin: Cliente, d: Datos, yo: string) => Promise
   },
 
   // Correo de la oferta de Navidad (Premium anual a 19,99 € el primer año, hasta el 31/12/2026) a quien aceptó
-  // promociones y no es premium (en prueba, prueba terminada o sin empezar). Nunca dos veces a la misma persona
+  // promociones, no es premium ni administrador y nunca ha tenido suscripción (en prueba, prueba terminada o sin empezar). Nunca dos veces a la misma persona
   // (tabla envios_promocion). Sin «enviar: true» solo cuenta a cuántas personas les llegaría.
   async ofertaNavidad(admin, d) {
     const CAMPANA = 'navidad-2026';
@@ -644,9 +644,13 @@ const acciones: Record<string, (admin: Cliente, d: Datos, yo: string) => Promise
     const { data: hechos } = await admin.from('envios_promocion').select('user_id').eq('campana', CAMPANA);
     const ya = new Set(((hechos ?? []) as { user_id: string }[]).map((h) => h.user_id));
     const emails = new Map((await usuarios(admin)).map((u) => [u.id, u.email]));
+    // Fuera también quien ha tenido alguna vez suscripción (de pago o regalada, aunque ya no esté activa):
+    // la oferta es solo para quien nunca se ha suscrito.
+    const { data: subs } = lista.length ? await admin.from('suscripciones').select('user_id').in('user_id', lista.map((p) => p.id)) : { data: [] };
+    const conSuscripcion = new Set(((subs ?? []) as { user_id: string }[]).map((x) => x.user_id));
     const para = lista.filter((p) => {
       const e = pl.get(p.id);
-      return e && e.estado !== 'premium' && !e.admin && emails.get(p.id) && !ya.has(p.id);
+      return e && e.estado !== 'premium' && !e.admin && !conSuscripcion.has(p.id) && emails.get(p.id) && !ya.has(p.id);
     });
     const remitente = Deno.env.get('AVISOS_REMITENTE') ?? '';
     if (d.enviar !== true) return { pendientes: para.length, enviados: ya.size, remitente: !!remitente };
