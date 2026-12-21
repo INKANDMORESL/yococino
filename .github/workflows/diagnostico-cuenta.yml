@@ -1,0 +1,25 @@
+# Diagnóstico de la suscripción de una cuenta (solo lectura): fechas de alta y prueba, suscripción guardada y avisos de
+# pago recibidos. Nunca enseña datos de salud ni de perfil.
+name: Diagnóstico de cuenta
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: 'Email de la cuenta'
+        required: true
+
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      EMAIL: ${{ inputs.email }}
+    steps:
+      - name: Consultar
+        run: |
+          sql() { jq -n --arg q "$1" '{query: $q, read_only: true}' > q.json; curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data @q.json; }
+          E=$(printf '%s' "$EMAIL" | tr -d "'\\\\ " | tr 'A-Z' 'a-z' | head -c 120)
+          sql "select u.email, u.created_at as alta, (select inicio from public.pruebas p where p.user_id = u.id) as prueba_inicio, (select row_to_json(s) from (select producto, tienda, entorno, plan_anual, peques, activa_hasta, cancelada, ultimo_evento from public.suscripciones where user_id = u.id) s) as suscripcion, (select json_agg(e) from (select tipo, producto, tienda, entorno, precio, momento from public.pagos_eventos where user_id = u.id order by momento) e) as avisos_pago from auth.users u where lower(u.email) = '$E'" | jq .
