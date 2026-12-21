@@ -1,0 +1,57 @@
+{
+  "cuentas": 85,
+  "cuentas_7d": 49,
+  "cuentas_30d": 52,
+  "encuesta_hecha": 70,
+  "activos_24h": 12,
+  "activos_7d": 50,
+  "activos_30d": 57,
+  "pruebas_en_curso": 35,
+  "suscripciones_pago": 3,
+  "suscripciones_anuales": 1,
+  "regaladas": 2,
+  "personas_marcan_hecho_7d": 1,
+  "comidas_hechas_7d": 1,
+  "comidas_hechas_30d": 10,
+  "favoritas_30d": 14,
+  "recetas_importadas_30d": 0,
+  "actividad_7d": 1,
+  "ia_7d": {
+    "menu": 201,
+    "ingrediente": 3,
+    "cocinar": 2,
+    "peques": 2,
+    "preferencias": 1
+  },
+  "personas_ia_7d": 43,
+  "altas_por_dia_14d": {
+    "2026-12-13": 1,
+    "2026-12-14": 4,
+    "2026-12-15": 2,
+    "2026-12-16": 5,
+    "2026-12-17": 10,
+    "2026-12-18": 10,
+    "2026-12-19": 9,
+    "2026-12-20": 8,
+    "2026-12-21": 1
+  },
+  "uso_7d": null,
+  "uso_7d_anterior": null,
+  "personas_con_uso_7d": 0,
+  "dias_con_uso_por_persona_7d": null,
+  "altas_semana_pasada_volvieron": {
+    "altas": 1,
+    "volvieron_otro_dia": 0
+  },
+  "pruebas_terminadas_30d": {
+    "terminadas": 10,
+    "pagan": 0
+  },
+  "cancelaciones_activas": 0,
+  "activos_por_dia_14d": {
+    "2026-12-08": 1,
+    "2026-12-09": 1,
+    "2026-12-16": 1
+  },
+  "generado": "2026-12-21T10:43:59+01:00"
+}
