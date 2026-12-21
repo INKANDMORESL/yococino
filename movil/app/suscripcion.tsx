@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Aparecer, Aviso, Boton, Casilla } from '../src/components';
-import { PLANES_TIENDA, PRECIO_CREADOR, euros } from '../src/features/plan/productos';
+import { PLANES_TIENDA, PRECIO_CREADOR, PRECIO_NAVIDAD, euros } from '../src/features/plan/productos';
+import { useOfertaNavidad } from '../src/features/plan/ofertaNavidad';
 import { cargarPlan, diasRestantes, usePlan, type Plan } from '../src/features/plan/plan';
-import { comprar, comprarConCodigo, gestionarSuscripcion, pagosDisponibles, restaurarCompras } from '../src/lib/pagos';
+import { comprar, comprarConCodigo, comprarOfertaNavidad, gestionarSuscripcion, pagosDisponibles, restaurarCompras } from '../src/lib/pagos';
 import { supabase } from '../src/lib/supabase';
 import { volver } from '../src/lib/volver';
 import { colors, radius, shadow, space, type } from '../src/theme';
@@ -87,7 +88,7 @@ export default function Suscripcion() {
     setOcupado(true);
     setAviso(null);
     try {
-      await tras(await (conDescuento && codigo ? comprarConCodigo(codigo) : comprar(elegido, conPeques, mia?.producto)));
+      await tras(await (conNavidad ? comprarOfertaNavidad() : conDescuento && codigo ? comprarConCodigo(codigo) : comprar(elegido, conPeques, mia?.producto)));
     } finally {
       setOcupado(false);
     }
@@ -120,9 +121,15 @@ export default function Suscripcion() {
   const [conPeques, setConPeques] = useState(false);
   const tienda = PLANES_TIENDA[elegido];
   // Descuento del código de creador: primer año de Premium anual (sin Peques), solo para quien nunca se ha suscrito.
-  const codigoValeAqui = !!codigo && !mia && plan?.estado !== 'premium';
-  const conDescuento = codigoValeAqui && elegido === 'anual' && !conPeques;
-  const total = conDescuento ? PRECIO_CREADOR : conPeques ? tienda.precioConPeques : tienda.precio;
+  // Oferta de Navidad (hasta el 31/12): Premium anual sin Peques a 19,99 € el primer año, para quien nunca se ha
+  // suscrito. Es mejor que el código de creador, así que manda sobre él.
+  const navidadAqui = useOfertaNavidad(plan) && !mia;
+  const codigoValeAqui = !navidadAqui && !!codigo && !mia && plan?.estado !== 'premium';
+  const conNavidad = navidadAqui && elegido === 'anual' && !conPeques;
+  const conDescuento = conNavidad || (codigoValeAqui && elegido === 'anual' && !conPeques);
+  const precioAnualRebajado = navidadAqui ? PRECIO_NAVIDAD : PRECIO_CREADOR;
+  const rebajaAnual = navidadAqui || codigoValeAqui;
+  const total = conNavidad ? PRECIO_NAVIDAD : conDescuento ? PRECIO_CREADOR : conPeques ? tienda.precioConPeques : tienda.precio;
   // iPhone: al volver del App Store tras canjear el código, se comprueba si ya es premium.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (estado) => {
@@ -184,16 +191,22 @@ export default function Suscripcion() {
                     <Text style={s.planNombre}>{p.nombre}</Text>
                     {p.etiqueta ? (
                       <View style={s.etiqueta}>
-                        <Text style={s.etiquetaTexto}>{p.etiqueta}</Text>
+                        <Text style={s.etiquetaTexto}>{p.clave === 'anual' && navidadAqui ? '🎄 Oferta de Navidad' : p.etiqueta}</Text>
                       </View>
                     ) : null}
                   </View>
-                  <Text style={type.small}>{p.clave === 'anual' && codigoValeAqui ? `Primer año con el código ${codigo}` : p.detalle}</Text>
+                  <Text style={type.small}>
+                    {p.clave === 'anual' && navidadAqui
+                      ? 'Primer año a mitad de precio. Solo hasta el 31 de diciembre'
+                      : p.clave === 'anual' && codigoValeAqui
+                        ? `Primer año con el código ${codigo}`
+                        : p.detalle}
+                  </Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  {p.clave === 'anual' && codigoValeAqui ? <Text style={s.tachado}>{p.precio}</Text> : null}
-                  <Text style={s.planPrecio}>{p.clave === 'anual' && codigoValeAqui ? euros(PRECIO_CREADOR) : p.precio}</Text>
-                  <Text style={type.small}>{p.periodo}</Text>
+                  {p.clave === 'anual' && rebajaAnual ? <Text style={s.tachado}>{p.precio}</Text> : null}
+                  <Text style={s.planPrecio}>{p.clave === 'anual' && rebajaAnual ? euros(precioAnualRebajado) : p.precio}</Text>
+                  <Text style={type.small}>{p.clave === 'anual' && rebajaAnual ? 'el primer año' : p.periodo}</Text>
                 </View>
               </Pressable>
             );
@@ -202,7 +215,9 @@ export default function Suscripcion() {
             <Casilla marcada={conPeques} onPress={() => setConPeques(!conPeques)}>
               Añadir Peques: versión para niños de cada receta ({elegido === 'anual' ? '+10 € al año' : '+1 € al mes'})
             </Casilla>
-            {codigoValeAqui && elegido === 'anual' && conPeques ? (
+            {navidadAqui && elegido === 'anual' && conPeques ? (
+              <Text style={type.small}>La oferta de Navidad es solo para Premium anual sin Peques.</Text>
+            ) : codigoValeAqui && elegido === 'anual' && conPeques ? (
               <Text style={type.small}>El descuento del código {codigo} es solo para Premium anual sin Peques.</Text>
             ) : null}
           </View>

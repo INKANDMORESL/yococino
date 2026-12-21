@@ -6,11 +6,14 @@
 //   3. la víspera de algo que hay que dejar en remojo;
 //   4. recetas largas o de horno: «Si quieres comer a las 14:00, te recomiendo empezar ya 😊».
 // - Aparte, una vez: «Te quedan 2 días de prueba» a media mañana.
+// - Oferta de Navidad (hasta el 31/12, solo a quien no es premium y si la tienda la tiene): el 23/12 por la tarde y
+//   el 31/12 por la mañana («último día»). Respetan el interruptor de avisos de Perfil.
 // Se reprograman cada vez que se abre Inicio (se borran los anteriores y se ponen los de los próximos 7 días).
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { aprovechadosDe, type Aprovechado } from '../features/menu/aprovechar';
 import { sumarDias } from '../features/menu/fechas';
+import { FIN_NAVIDAD } from '../features/plan/productos';
 import { supabase } from './supabase';
 import { cargarFuera, estaFuera } from '../features/menu/fuera';
 
@@ -77,12 +80,12 @@ async function borrarProgramados() {
   const todos = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
   await Promise.all(
     todos
-      .filter((n) => n.identifier.startsWith('cocina-') || n.identifier === 'prueba-2-dias')
+      .filter((n) => n.identifier.startsWith('cocina-') || n.identifier.startsWith('oferta-') || n.identifier === 'prueba-2-dias')
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})),
   );
 }
 
-export async function programarAvisos(opciones: { hoy: string; finPrueba: string | null; pedirPermiso: boolean }) {
+export async function programarAvisos(opciones: { hoy: string; finPrueba: string | null; pedirPermiso: boolean; ofertaNavidad?: boolean }) {
   const { data: perfil } = await supabase.from('profiles').select('avisos_cocina, hora_comida, hora_cena').maybeSingle();
   await borrarProgramados();
   if (perfil?.avisos_cocina === false) return;
@@ -92,17 +95,40 @@ export async function programarAvisos(opciones: { hoy: string; finPrueba: string
   const ahora = new Date();
   const { hoy } = opciones;
 
+  const finOferta = new Date(FIN_NAVIDAD);
   // Aviso de fin de prueba: 2 días antes, a las 11:00.
+  let diaAvisoPrueba: string | null = null;
   if (opciones.finPrueba) {
     const cuando = enHora(sumarDias(opciones.finPrueba, -2), '11:00');
     if (cuando > ahora) {
+      diaAvisoPrueba = sumarDias(opciones.finPrueba, -2);
+      const conOferta = !!opciones.ofertaNavidad && cuando <= finOferta;
       await Notifications.scheduleNotificationAsync({
         identifier: 'prueba-2-dias',
         content: {
           title: 'Te quedan 2 días de prueba 🍋',
-          body: 'Suscríbete para seguir con tu menú del mes, la lista de la compra y todas las recetas.',
+          body: conOferta
+            ? 'Hasta el 31 de diciembre, Premium anual a 19,99 € el primer año: tu menú, la lista de la compra y todas las recetas.'
+            : 'Suscríbete para seguir con tu menú del mes, la lista de la compra y todas las recetas.',
           data: { tipo: 'prueba', url: '/suscripcion' },
         },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: cuando, channelId: CANAL },
+      }).catch(() => {});
+    }
+  }
+
+  // Oferta de Navidad: dos avisos con fecha fija (no el mismo día que el de fin de prueba).
+  if (opciones.ofertaNavidad) {
+    const avisosOferta = [
+      { id: 'oferta-navidad-1', dia: '2026-12-23', hora: '19:30', titulo: '🎄 Yococino a mitad de precio', texto: 'Premium anual a 19,99 € el primer año. Tu menú hecho y la compra resuelta todo 2027. Solo hasta el 31 de diciembre.' },
+      { id: 'oferta-navidad-2', dia: '2026-12-31', hora: '11:00', titulo: '⏳ Último día de la oferta', texto: 'Hoy es el último día para tener Premium anual a 19,99 € el primer año. Empieza 2027 con tu menú listo.' },
+    ];
+    for (const o of avisosOferta) {
+      const cuando = enHora(o.dia, o.hora);
+      if (cuando <= ahora || cuando > finOferta || o.dia === diaAvisoPrueba) continue;
+      await Notifications.scheduleNotificationAsync({
+        identifier: o.id,
+        content: { title: o.titulo, body: o.texto, data: { tipo: 'oferta', url: '/suscripcion' } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: cuando, channelId: CANAL },
       }).catch(() => {});
     }

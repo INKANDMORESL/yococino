@@ -631,6 +631,76 @@ const acciones: Record<string, (admin: Cliente, d: Datos, yo: string) => Promise
     return { ok: true };
   },
 
+  // Correo de la oferta de Navidad (Premium anual a 19,99 € el primer año, hasta el 31/12/2026) a quien aceptó
+  // promociones y no es premium (en prueba, prueba terminada o sin empezar). Nunca dos veces a la misma persona
+  // (tabla envios_promocion). Sin «enviar: true» solo cuenta a cuántas personas les llegaría.
+  async ofertaNavidad(admin, d) {
+    const CAMPANA = 'navidad-2026';
+    if (Date.now() > Date.parse('2026-12-31T23:59:59+01:00')) throw new Error('La oferta ya ha terminado.');
+    const { data: perfiles, error } = await admin.from('profiles').select('id, nombre').eq('promociones', true);
+    if (error) throw error;
+    const lista = (perfiles ?? []) as { id: string; nombre: string | null }[];
+    const pl = lista.length ? await planes(admin, lista.map((p) => p.id)) : new Map();
+    const { data: hechos } = await admin.from('envios_promocion').select('user_id').eq('campana', CAMPANA);
+    const ya = new Set(((hechos ?? []) as { user_id: string }[]).map((h) => h.user_id));
+    const emails = new Map((await usuarios(admin)).map((u) => [u.id, u.email]));
+    const para = lista.filter((p) => {
+      const e = pl.get(p.id);
+      return e && e.estado !== 'premium' && !e.admin && emails.get(p.id) && !ya.has(p.id);
+    });
+    const remitente = Deno.env.get('AVISOS_REMITENTE') ?? '';
+    if (d.enviar !== true) return { pendientes: para.length, enviados: ya.size, remitente: !!remitente };
+    const clave = Deno.env.get('RESEND_API_KEY');
+    if (!clave) throw new Error('Falta la clave de Resend (RESEND_API_KEY).');
+    if (!remitente || /resend\.dev/i.test(remitente)) throw new Error('Falta un remitente propio (secreto AVISOS_REMITENTE, por ejemplo «Yococino <hola@yococino.app>»): con el de prueba de Resend no llegan a los clientes.');
+    const responderA = (Deno.env.get('AVISOS_EMAIL') ?? '').split(',')[0].trim();
+    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    const correo = (nombre: string | null) => {
+      const hola = nombre?.trim() ? `Hola, ${esc(nombre.trim().split(/\s+/)[0])}:` : 'Hola:';
+      return `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.5;color:#1D2A23;max-width:560px;margin:0 auto;padding:8px">
+  <p style="text-align:center;margin:0 0 16px"><img src="https://yococino.app/logo.png" alt="Yococino" width="64" height="64"></p>
+  <h1 style="font-size:24px;margin:0 0 12px;text-align:center">🎄 Yococino a mitad de precio</h1>
+  <p>${hola}</p>
+  <p>Hasta el <b>31 de diciembre</b>, Premium anual cuesta <b>19,99 € el primer año</b> en lugar de 39,99 €. Son menos de 1,70 € al mes.</p>
+  <ul style="padding-left:20px">
+    <li>Tu menú siempre 30 días por delante, adaptado a ti y a tus alergias.</li>
+    <li>La lista de la compra hecha sola, para toda la casa.</li>
+    <li>Todas las recetas, y cambiar platos o ingredientes cuando quieras.</li>
+  </ul>
+  <p style="text-align:center;margin:24px 0"><a href="https://yococino.app/navidad.html" style="background:#4D6B3C;color:#fff;text-decoration:none;font-weight:700;padding:14px 24px;border-radius:999px;display:inline-block">Ver la oferta</a></p>
+  <p>También la tienes en la app: abre Yococino y toca el aviso verde de Inicio.</p>
+  <p style="font-size:13px;color:#7C857F;margin-top:24px">Oferta para quien no ha tenido antes la suscripción de pago, solo Premium anual (sin Peques), comprando en Google Play o en el App Store en España hasta el 31/12/2026. El primer año cuesta 19,99 € y después se renueva a 39,99 € al año, salvo que la canceles al menos 24 horas antes desde tu cuenta de la tienda.</p>
+  <p style="font-size:13px;color:#7C857F">Recibes este correo porque aceptaste recibir novedades y promociones de Yococino. Si no quieres más, desactiva «Novedades y promociones» en Perfil, dentro de la app, o responde a este correo con la palabra BAJA.<br>INKANDMORE SL · NIF B56225105 · <a href="https://yococino.app/privacidad.html" style="color:#7C857F">Privacidad</a></p>
+</div>`;
+    };
+    let enviados = 0;
+    let fallidos = 0;
+    for (let i = 0; i < para.length; i += 100) {
+      const tanda = para.slice(i, i + 100);
+      const r = await fetch('https://api.resend.com/emails/batch', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          tanda.map((p) => ({
+            from: remitente,
+            to: [emails.get(p.id)],
+            ...(responderA ? { reply_to: responderA } : {}),
+            subject: '🎄 Yococino a mitad de precio hasta el 31 de diciembre',
+            html: correo(p.nombre),
+          })),
+        ),
+      });
+      if (!r.ok) {
+        console.error('ofertaNavidad: la tanda no salió:', r.status);
+        fallidos += tanda.length;
+        continue;
+      }
+      await admin.from('envios_promocion').insert(tanda.map((p) => ({ campana: CAMPANA, user_id: p.id })));
+      enviados += tanda.length;
+    }
+    return { enviados, fallidos };
+  },
+
   async responder(admin, d) {
     const id = String(d.user_id ?? '');
     const texto = String(d.texto ?? '').trim().slice(0, 2000);

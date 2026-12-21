@@ -25,6 +25,9 @@ jobs:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      # Claves públicas de pagos (RevenueCat): sin ellas la app actualizada dice «Muy pronto» y nadie puede pagar.
+      EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: ${{ vars.REVENUECAT_ANDROID_KEY }}
+      EXPO_PUBLIC_REVENUECAT_IOS_KEY: ${{ vars.REVENUECAT_IOS_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,6 +41,12 @@ jobs:
           done
           tail -n 30 instalar.txt
           exit 1
+      - name: Comprobar las claves de pagos
+        run: |
+          if [ -z "$EXPO_PUBLIC_REVENUECAT_ANDROID_KEY" ] || [ -z "$EXPO_PUBLIC_REVENUECAT_IOS_KEY" ]; then
+            echo "::error title=Faltan claves de pagos::Faltan las variables REVENUECAT_ANDROID_KEY o REVENUECAT_IOS_KEY en GitHub. Sin ellas no se publica: la app dejaría de cobrar."
+            exit 1
+          fi
       - name: Enlazar con el proyecto de Expo
         run: |
           npx --yes eas-cli@latest init --non-interactive --force

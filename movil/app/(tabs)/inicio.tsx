@@ -24,6 +24,7 @@ import { EspecialInicio } from '../../src/features/especiales/EspecialInicio';
 import { OrganizaSemana } from '../../src/features/menu/OrganizaSemana';
 import { ActividadInicio } from '../../src/features/actividad/ActividadInicio';
 import { programarAvisos } from '../../src/lib/avisosCocina';
+import { ofertaNavidadDisponible } from '../../src/lib/pagos';
 
 const DIAS = 30;
 const fechaCorta = (iso: string) => {
@@ -80,7 +81,10 @@ export default function Inicio() {
   useEffect(() => {
     if (preparando || !plan || avisosHoy.current === hoy) return;
     avisosHoy.current = hoy;
-    programarAvisos({ hoy, finPrueba: plan.estado === 'prueba' ? plan.finPrueba : null, pedirPermiso: true }).catch(() => {});
+    (async () => {
+      const ofertaNavidad = plan.estado !== 'premium' && (await ofertaNavidadDisponible());
+      await programarAvisos({ hoy, finPrueba: plan.estado === 'prueba' ? plan.finPrueba : null, pedirPermiso: true, ofertaNavidad });
+    })().catch(() => {});
   }, [preparando, plan, hoy]);
 
   useEffect(() => {

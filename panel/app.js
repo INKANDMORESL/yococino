@@ -164,11 +164,40 @@
       <div class="fila entre"><div><h1>Promociones</h1><p class="sub">${lista.length} ${lista.length === 1 ? 'persona ha aceptado' : 'personas han aceptado'} recibir novedades y promociones por email${r.bajas ? ` · ${r.bajas} se han dado de baja` : ''}.</p></div>
       <div class="fila"><button class="boton suave" id="copiar">Copiar emails</button><button class="boton" id="csv">Descargar para Mailchimp (CSV)</button></div></div>
       <div id="res-promo"></div>
+      ${Date.now() <= Date.parse('2026-12-31T23:59:59+01:00') ? `<div class="tarjeta" id="caja-navidad" style="margin:0 0 18px"><b>🎄 Oferta de Navidad (19,99 € el primer año, hasta el 31/12)</b><p class="sub" id="navidad-info" style="margin:6px 0 12px">Comprobando…</p><button class="boton" id="enviar-navidad" disabled>Enviar el correo de la oferta</button></div>` : ''}
       <p class="peq muted">Solo aparecen quienes lo han marcado. Si alguien se da de baja desde la app, desaparece de esta lista al momento: descarga la lista justo antes de cada envío.</p>
       <table><thead><tr><th>Email</th><th>Nombre</th><th>Aceptó el</th></tr></thead><tbody>
       ${lista.map((p) => `<tr><td>${esc(p.email)}</td><td>${esc(p.nombre || '—')}</td><td>${fecha(p.desde)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Todavía nadie.</td></tr>'}
       </tbody></table>`);
     const res = document.getElementById('res-promo');
+    const navidad = document.getElementById('caja-navidad');
+    if (navidad) {
+      const info = document.getElementById('navidad-info');
+      const boton = document.getElementById('enviar-navidad');
+      const contar = async () => {
+        try {
+          const n = await pedir('ofertaNavidad');
+          info.textContent = `Se envía solo a quien aceptó promociones y no es premium. Pendientes: ${n.pendientes} · ya enviados: ${n.enviados}.${n.remitente ? '' : ' Falta el remitente propio (secreto AVISOS_REMITENTE en Supabase): sin él no se puede enviar.'}`;
+          boton.disabled = !n.pendientes || !n.remitente;
+          boton.dataset.n = n.pendientes;
+        } catch (e) {
+          info.textContent = e.message;
+        }
+      };
+      boton.onclick = async () => {
+        if (!confirm(`¿Enviar el correo de la oferta de Navidad a ${boton.dataset.n} personas? Nadie lo recibe dos veces.`)) return;
+        boton.disabled = true;
+        info.textContent = 'Enviando…';
+        try {
+          const r = await pedir('ofertaNavidad', { enviar: true });
+          res.innerHTML = `<div class="aviso ${r.fallidos ? 'error' : 'ok'}">Enviados: ${r.enviados}${r.fallidos ? ` · no salieron: ${r.fallidos} (vuelve a pulsar más tarde)` : ''}.</div>`;
+        } catch (e) {
+          res.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`;
+        }
+        contar();
+      };
+      contar();
+    }
     document.getElementById('copiar').onclick = async () => {
       try {
         await navigator.clipboard.writeText(lista.map((p) => p.email).join(', '));

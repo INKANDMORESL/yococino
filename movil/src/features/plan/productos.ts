@@ -18,4 +18,15 @@ export const OFERTA_CREADOR = 'creador';
 export const PRECIO_CREADOR = 34.99;
 export const APP_STORE_ID = '6828504877';
 
+// Oferta de Navidad 2026: Premium anual (sin Peques) a 19,99 € el primer año, hasta el 31/12/2026 (hora de España).
+// Google Play: oferta «navidad» del plan yococinopremiumyear (elegibilidad «la decide el desarrollador», etiqueta
+// rc-ignore-offer, pago único 19,99 € 1 año): la app la compra a propósito y deja de ofrecerla al acabar la fecha.
+// App Store: oferta introductoria de yococinopremiumyear (España, pago por adelantado, 1 año, 19,99 €, termina el 31/12):
+// la aplica el App Store solo a quien nunca se ha suscrito.
+// La app solo la enseña si la tienda la tiene de verdad (ofertaNavidadDisponible en pagos.ts).
+export const OFERTA_NAVIDAD = 'navidad';
+export const PRECIO_NAVIDAD = 19.99;
+export const FIN_NAVIDAD = '2026-12-31T23:59:59+01:00';
+export const ofertaNavidadEnFecha = () => Date.now() <= Date.parse(FIN_NAVIDAD);
+
 export const euros = (n: number) => `${n.toFixed(2).replace('.', ',')} €`;

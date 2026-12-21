@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Oferta de Navidad · Yococino</title>
+  <meta name="description" content="Premium anual de Yococino a 19,99 € el primer año, hasta el 31 de diciembre.">
+  <meta name="apple-itunes-app" content="app-id=6828504877">
+  <link rel="icon" href="favicon.png">
+  <link rel="stylesheet" href="estilo.css?v=7">
+  <style>
+    .oferta { max-width: 560px; margin: 0 auto; padding: 48px 20px 64px; text-align: center; }
+    .oferta .precio { display: flex; justify-content: center; align-items: baseline; gap: 12px; margin: 8px 0 4px; }
+    .oferta .precio b { font-size: 56px; line-height: 1; color: #4D6B3C; }
+    .oferta .precio s { font-size: 22px; color: #7C857F; }
+    .oferta .fin { display: inline-block; background: #FBF1CC; border-radius: 999px; padding: 6px 14px; font-weight: 700; margin: 8px 0 20px; }
+    .oferta ul { text-align: left; max-width: 420px; margin: 0 auto 24px; padding-left: 22px; line-height: 1.6; }
+    .oferta ol { text-align: left; max-width: 420px; margin: 0 auto 24px; padding-left: 22px; line-height: 1.6; }
+    .oferta .tiendas { justify-content: center; margin: 12px 0 28px; }
+    .oferta .letra { font-size: 13px; color: #7C857F; line-height: 1.5; }
+    .oferta[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main class="oferta" id="oferta">
+    <img src="icono.png" alt="" width="80" height="80" style="border-radius:20px">
+    <h1 style="margin-top:16px">🎄 Yococino a mitad de precio</h1>
+    <p>Premium anual, el primer año:</p>
+    <div class="precio"><b>19,99 €</b><s>39,99 €</s></div>
+    <p>Menos de 1,70 € al mes.</p>
+    <span class="fin">Solo hasta el 31 de diciembre</span>
+    <ul>
+      <li>Tu menú siempre 30 días por delante, adaptado a ti y a tus alergias.</li>
+      <li>La lista de la compra hecha sola, para toda la casa.</li>
+      <li>Todas las recetas, y cambiar platos o ingredientes cuando quieras.</li>
+    </ul>
+    <h2 style="font-size:20px">Cómo conseguirla</h2>
+    <ol>
+      <li>Abre Yococino (o descárgala abajo y crea tu cuenta).</li>
+      <li>Toca el aviso verde «Oferta de Navidad» de Inicio.</li>
+      <li>Elige Premium anual: verás 19,99 € el primer año.</li>
+    </ol>
+    <div class="tiendas">
+      <a class="tienda" href="https://apps.apple.com/es/app/id6828504877"><span><small>Descárgala en el</small>App Store</span></a>
+      <a class="tienda" href="https://play.google.com/store/apps/details?id=app.yococino"><span><small>Disponible en</small>Google Play</span></a>
+    </div>
+    <p class="letra">Oferta para quien no ha tenido antes la suscripción de pago, solo Premium anual (sin Peques), comprando en Google Play o en el App Store en España hasta el 31/12/2026 a las 23:59. El primer año cuesta 19,99 € y después se renueva a 39,99 € al año, salvo que la canceles al menos 24 horas antes desde tu cuenta de la tienda.</p>
+    <p class="letra"><a href="index.html">Yococino</a> · <a href="condiciones.html">Condiciones</a> · <a href="privacidad.html">Privacidad</a> · INKANDMORE SL</p>
+  </main>
+  <main class="oferta" id="terminada" hidden>
+    <img src="icono.png" alt="" width="80" height="80" style="border-radius:20px">
+    <h1 style="margin-top:16px">La oferta de Navidad ha terminado</h1>
+    <p>Gracias por tu interés. Te llevamos a Yococino…</p>
+    <p><a href="index.html">Ir a Yococino</a></p>
+  </main>
+  <script>
+    // Pasado el 31/12/2026 la página dice que ha terminado y lleva a la portada.
+    if (Date.now() > Date.parse('2026-12-31T23:59:59+01:00')) {
+      document.getElementById('oferta').hidden = true;
+      document.getElementById('terminada').hidden = false;
+      setTimeout(function () { location.replace('index.html'); }, 3000);
+    }
+  </script>
+</body>
+</html>

@@ -3,8 +3,8 @@
 // La compra se une a la cuenta de Yococino (id de Supabase) y RevenueCat avisa al servidor (función
 // pagos-revenuecat), que es quien decide si la persona es premium.
 import { Linking, Platform } from 'react-native';
-import Purchases, { PRODUCT_CATEGORY, type PurchasesStoreProduct } from 'react-native-purchases';
-import { APP_STORE_ID, OFERTA_CREADOR, PLANES_TIENDA, SUSCRIPCION, type Periodo } from '../features/plan/productos';
+import Purchases, { INTRO_ELIGIBILITY_STATUS, PRODUCT_CATEGORY, type PurchasesStoreProduct } from 'react-native-purchases';
+import { APP_STORE_ID, OFERTA_CREADOR, OFERTA_NAVIDAD, PLANES_TIENDA, PRECIO_NAVIDAD, SUSCRIPCION, ofertaNavidadEnFecha, type Periodo } from '../features/plan/productos';
 
 const clave = Platform.OS === 'android' ? process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY : process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY;
 export const pagosDisponibles = !!clave;
@@ -76,6 +76,55 @@ export async function comprarConCodigo(codigo: string): Promise<ResultadoCompra>
     }
     const producto = await productoDe(PLANES_TIENDA.anual.solo);
     const opcion = producto?.subscriptionOptions?.find((o) => o.id.split(':').pop() === OFERTA_CREADOR);
+    if (!opcion) return 'no_disponible';
+    const { customerInfo } = await Purchases.purchaseSubscriptionOption(opcion);
+    return customerInfo.entitlements.active.premium ? 'ok' : 'error';
+  } catch (e) {
+    if ((e as { userCancelled?: boolean })?.userCancelled) return 'cancelada';
+    return 'error';
+  }
+}
+
+// Oferta de Navidad (Premium anual a 19,99 € el primer año, hasta el 31/12): ¿la tiene la tienda para esta persona?
+// Android: el plan anual tiene la oferta «navidad». iPhone: el producto anual tiene precio de introducción de 19,99 €
+// y el App Store dice que esta persona puede usarlo (nunca se ha suscrito). Si no, la app no la enseña.
+let navidadCache: Promise<boolean> | null = null;
+export function ofertaNavidadDisponible(): Promise<boolean> {
+  if (!configurado || !ofertaNavidadEnFecha()) return Promise.resolve(false);
+  navidadCache ??= (async () => {
+    try {
+      const plan = PLANES_TIENDA.anual.solo;
+      const producto = await productoDe(plan);
+      if (!producto) return false;
+      if (Platform.OS === 'ios') {
+        if (!producto.introPrice || Math.abs(producto.introPrice.price - PRECIO_NAVIDAD) > 0.01) return false;
+        const eleg = await Purchases.checkTrialOrIntroductoryPriceEligibility([plan]);
+        return eleg[plan]?.status !== INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE;
+      }
+      return !!producto.subscriptionOptions?.some((o) => o.id.split(':').pop() === OFERTA_NAVIDAD);
+    } catch {
+      return false;
+    }
+  })();
+  const pendiente = navidadCache;
+  // Si falla (sin conexión), se vuelve a preguntar la próxima vez.
+  pendiente.then((ok) => {
+    if (!ok && navidadCache === pendiente) navidadCache = null;
+  });
+  return pendiente;
+}
+
+// Compra de Premium anual con la oferta de Navidad. En iPhone el App Store aplica solo el precio de introducción.
+export async function comprarOfertaNavidad(): Promise<ResultadoCompra> {
+  if (!configurado) return 'no_disponible';
+  try {
+    const producto = await productoDe(PLANES_TIENDA.anual.solo);
+    if (!producto) return 'no_disponible';
+    if (Platform.OS === 'ios') {
+      const { customerInfo } = await Purchases.purchaseStoreProduct(producto);
+      return customerInfo.entitlements.active.premium ? 'ok' : 'error';
+    }
+    const opcion = producto.subscriptionOptions?.find((o) => o.id.split(':').pop() === OFERTA_NAVIDAD);
     if (!opcion) return 'no_disponible';
     const { customerInfo } = await Purchases.purchaseSubscriptionOption(opcion);
     return customerInfo.entitlements.active.premium ? 'ok' : 'error';
