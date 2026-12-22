@@ -1,9 +1,11 @@
 // video-redes: clips de vídeo con IA (Google Gemini Omni Flash) para las publicaciones de Instagram. Solo para el equipo:
 // administrador con sesión o la clave interna de tareas (GitHub, cabecera x-tarea).
 // - crear: empieza un clip (tarda 1-3 minutos) y devuelve la operación.
+// - foto: hace una foto suelta con la descripción dada y la devuelve en base64 (no la guarda ni toca las recetas).
 // - recoger: mira si ya está; si lo está, lo guarda en el bucket público «redes» y devuelve su dirección.
 // No usa datos de clientes. El coste se apunta en lotes_ia (tipo «video») para verlo en el panel.
-import { BASE, claveGemini } from '../_shared/fotos.ts';
+import { BASE, buscarImagen, claveGemini, MODELO_FOTO, pedir } from '../_shared/fotos.ts';
+import { FOTO_USD } from '../_shared/costes.ts';
 import { crearClientes, fallo, responder, servir, type Cliente } from '../_shared/http.ts';
 
 // Precio aproximado por segundo (Gemini Omni Flash, ~0,11 $/s). Ajustable con el secreto VIDEO_USD_SEGUNDO.
@@ -72,6 +74,22 @@ async function crear(admin: Cliente, prompt: string, nombre: string) {
   // deno-lint-ignore no-explicit-any
   (globalThis as any).EdgeRuntime?.waitUntil?.(tarea);
   return { operacion: `espera/${nombre}`, modelo: MODELO };
+}
+
+// Foto suelta (Nano Banana), para presentaciones o publicaciones. No se guarda en Storage: la recoge quien la pide.
+async function foto(admin: Cliente, prompt: string, nombre: string, formato: string) {
+  const d = await pedir(
+    `${BASE}/models/${MODELO_FOTO}:generateContent`,
+    {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: formato, imageSize: '1K' } },
+    },
+    claveGemini(),
+  );
+  const imagen = buscarImagen(d);
+  if (!imagen) throw new Error('Google no devolvió ninguna imagen');
+  await admin.from('lotes_ia').insert({ tipo: 'video', proveedor_id: `foto-${nombre}`, estado: 'terminado', datos: { nombre, foto: true }, resultado: { coste_usd: FOTO_USD }, terminado_at: new Date().toISOString() });
+  return { listo: true, modelo: MODELO_FOTO, tipo: imagen.tipo, datos: imagen.datos, coste_usd: FOTO_USD };
 }
 
 async function recoger(admin: Cliente, operacion: string, nombre: string) {
@@ -202,12 +220,18 @@ async function video(req: Request): Promise<Response> {
     const { data: esAdmin } = await admin.from('admins').select('user_id').eq('user_id', auth.user.id).maybeSingle();
     if (!esAdmin) return fallo(403, 'no_admin', 'Solo el administrador puede hacer esto.');
   }
-  const cuerpo = (await req.json().catch(() => ({}))) as { accion?: string; prompt?: string; operacion?: string; nombre?: string; texto?: string; voz?: string; estilo?: string; modelo?: string; velocidad?: number };
+  const cuerpo = (await req.json().catch(() => ({}))) as { accion?: string; prompt?: string; operacion?: string; nombre?: string; texto?: string; voz?: string; estilo?: string; modelo?: string; velocidad?: number; formato?: string };
   const nombre = String(cuerpo.nombre ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 60) || `clip-${Date.now()}`;
   if (cuerpo.accion === 'crear') {
     const prompt = String(cuerpo.prompt ?? '').trim().slice(0, 2000);
     if (prompt.length < 20) return fallo(400, 'prompt', 'Falta la descripción del vídeo.');
     return responder({ ok: true, ...(await crear(admin, prompt, nombre)) });
+  }
+  if (cuerpo.accion === 'foto') {
+    const prompt = String(cuerpo.prompt ?? '').trim().slice(0, 3000);
+    if (prompt.length < 20) return fallo(400, 'prompt', 'Falta la descripción de la foto.');
+    const formato = ['1:1', '4:3', '3:4', '16:9', '9:16'].includes(String(cuerpo.formato)) ? String(cuerpo.formato) : '4:3';
+    return responder({ ok: true, ...(await foto(admin, prompt, nombre, formato)) });
   }
   if (cuerpo.accion === 'modelos') {
     const r = await fetch(`${BASE}/models?pageSize=1000`, { headers: { 'x-goog-api-key': claveGemini() } });
