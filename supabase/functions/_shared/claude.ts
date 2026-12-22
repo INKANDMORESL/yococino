@@ -43,6 +43,9 @@ export const parametros = (o: PeticionJSON) => ({
     },
   ],
   output_config: { format: { type: 'json_schema', schema: o.esquema } },
+  // Haiku 5.5 piensa por defecto y ese «pensar» gasta los max_tokens antes de escribir el JSON (el menú llegaba vacío,
+  // cortado por largo). Para devolver JSON con esquema no hace falta: se apaga (Haiku 5.5 lo admite con esfuerzo ≤ high).
+  ...(/haiku-5/.test(o.modelo) ? { thinking: { type: 'disabled' } } : {}),
 });
 
 // deno-lint-ignore no-explicit-any
