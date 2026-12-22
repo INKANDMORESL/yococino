@@ -145,5 +145,12 @@
     "nombre": "Paella valenciana",
     "grupo": "carne",
     "metricool": 476803409
+  },
+  {
+    "fecha": "2026-12-22",
+    "receta": 962,
+    "nombre": "Coliflor asada con garbanzos y tahini",
+    "grupo": "legumbres",
+    "metricool": 480105588
   }
 ]
