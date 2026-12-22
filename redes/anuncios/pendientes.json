@@ -1,53 +1,5 @@
 {
-  "hoy": "2026-12-21",
-  "pendientes": [
-    {
-      "id": "navidad-2026",
-      "clave": "navidad",
-      "titulo": "Especial Navidad",
-      "emoji": "🎅",
-      "descripcion": "Nochebuena, Navidad y Nochevieja en casa.",
-      "desde": "2026-12-24",
-      "hasta": "2027-01-01",
-      "publicar": "2026-12-24",
-      "recetas": [
-        {
-          "id": 1446,
-          "nombre": "Sopa de picadillo",
-          "descripcion": "Un caldo de pollo reconfortante con fideos, jamón y huevo duro, como el de la mesa de Nochebuena.",
-          "tipo_comida": "cena",
-          "imagen": "https://xgzcbtfmrcqcmubioeuz.supabase.co/storage/v1/object/public/fotos/recetas/1446.jpg"
-        },
-        {
-          "id": 111,
-          "nombre": "Besugo al horno con ensalada de canónigos y patata cocida",
-          "descripcion": "Un besugo jugoso al horno con limón y perejil, con patata cocida y canónigos frescos: una cena ligera que se hace casi sola.",
-          "tipo_comida": "cena",
-          "imagen": "https://xgzcbtfmrcqcmubioeuz.supabase.co/storage/v1/object/public/fotos/recetas/111.jpg"
-        },
-        {
-          "id": 70,
-          "nombre": "Besugo al horno con calabaza asada y judías verdes",
-          "descripcion": "Besugo jugoso al horno con limón y perejil, con calabaza y patata asadas y unas judías verdes salteadas con ajo: un almuerzo completo y muy mediterráneo.",
-          "tipo_comida": "almuerzo",
-          "imagen": "https://xgzcbtfmrcqcmubioeuz.supabase.co/storage/v1/object/public/fotos/recetas/70.jpg"
-        },
-        {
-          "id": 1448,
-          "nombre": "Merluza en salsa verde con almejas",
-          "descripcion": "Un clásico de las mesas de Nochebuena y Nochevieja, jugoso y con mucho sabor a mar.",
-          "tipo_comida": "cena",
-          "imagen": "https://xgzcbtfmrcqcmubioeuz.supabase.co/storage/v1/object/public/fotos/recetas/1448.jpg"
-        },
-        {
-          "id": 1439,
-          "nombre": "Langostinos cocidos con salsa de yogur",
-          "descripcion": "Un clásico de Nochebuena, jugoso y fresco, con una salsa cremosa de yogur y limón.",
-          "tipo_comida": "cena",
-          "imagen": "https://xgzcbtfmrcqcmubioeuz.supabase.co/storage/v1/object/public/fotos/recetas/1439.jpg"
-        }
-      ]
-    }
-  ],
+  "hoy": "2026-12-22",
+  "pendientes": [],
   "sin_receta": []
 }
