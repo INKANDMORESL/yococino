@@ -152,5 +152,12 @@
     "nombre": "Coliflor asada con garbanzos y tahini",
     "grupo": "legumbres",
     "metricool": 480105588
+  },
+  {
+    "fecha": "2026-12-24",
+    "receta": 218,
+    "nombre": "Caldereta de cordero",
+    "grupo": "carne",
+    "metricool": 483928667
   }
 ]
