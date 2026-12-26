@@ -159,5 +159,12 @@
     "nombre": "Caldereta de cordero",
     "grupo": "carne",
     "metricool": 483928667
+  },
+  {
+    "fecha": "2026-12-26",
+    "receta": 1565,
+    "nombre": "Gambas al horno con ajo y tomate",
+    "grupo": "pescado",
+    "metricool": 486545616
   }
 ]
