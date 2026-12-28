@@ -3,8 +3,8 @@
   "cuentas_7d": 10,
   "cuentas_30d": 61,
   "encuesta_hecha": 77,
-  "activos_24h": 3,
-  "activos_7d": 23,
+  "activos_24h": 2,
+  "activos_7d": 18,
   "activos_30d": 61,
   "pruebas_en_curso": 7,
   "suscripciones_pago": 3,
@@ -17,10 +17,9 @@
   "recetas_importadas_30d": 1,
   "actividad_7d": 0,
   "ia_7d": {
-    "menu": 42,
-    "cocinar": 1
+    "menu": 38
   },
-  "personas_ia_7d": 13,
+  "personas_ia_7d": 12,
   "altas_por_dia_14d": {
     "2026-12-14": 4,
     "2026-12-15": 2,
@@ -53,5 +52,5 @@
     "2026-12-16": 1,
     "2026-12-25": 1
   },
-  "generado": "2026-12-28T10:44:45+01:00"
+  "generado": "2026-12-28T17:40:16+01:00"
 }
