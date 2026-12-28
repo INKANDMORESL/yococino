@@ -166,5 +166,12 @@
     "nombre": "Gambas al horno con ajo y tomate",
     "grupo": "pescado",
     "metricool": 486545616
+  },
+  {
+    "fecha": "2026-12-28",
+    "receta": 203,
+    "nombre": "Callos a la madrileña",
+    "grupo": "carne",
+    "metricool": 489620952
   }
 ]
