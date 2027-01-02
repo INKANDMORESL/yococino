@@ -180,5 +180,12 @@
     "nombre": "Lentejas con calabaza y pimentón",
     "grupo": "legumbres",
     "metricool": 493778125
+  },
+  {
+    "fecha": "2027-01-02",
+    "receta": 1416,
+    "nombre": "Arroz integral con pulpo y pimiento",
+    "grupo": "pescado",
+    "metricool": 499160282
   }
 ]
